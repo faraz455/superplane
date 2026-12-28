@@ -448,6 +448,8 @@ func (f *recordingFactory) ReportWorkOrderCheck(core.ReportWorkOrderCheckParams)
 	return nil, nil
 }
 
+func (f *recordingFactory) SetRunStatusNote(string, string, string) error { return nil }
+
 func (f *recordingFactory) SetWorkOrderStatusNote(core.SetWorkOrderStatusNoteParams) (*core.WorkOrderStatusNote, error) {
 	return nil, nil
 }

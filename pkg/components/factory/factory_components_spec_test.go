@@ -122,6 +122,8 @@ func (f *fakeFactoryContext) ReportWorkOrderCheck(params core.ReportWorkOrderChe
 	return f.reportCheckResult, f.reportCheckErr
 }
 
+func (f *fakeFactoryContext) SetRunStatusNote(string, string, string) error { return nil }
+
 func (f *fakeFactoryContext) SetWorkOrderStatusNote(params core.SetWorkOrderStatusNoteParams) (*core.WorkOrderStatusNote, error) {
 	f.setStatusNoteCalls++
 	f.setStatusNoteParams = params

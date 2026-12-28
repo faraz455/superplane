@@ -1612,6 +1612,40 @@ func TestFactoryContext_SetWorkOrderStatusNote_EmitsNotification(t *testing.T) {
 	assert.Equal(t, "Still waiting on review", notifications[1].StatusNoteHeadline)
 }
 
+func TestFactoryContext_SetRunStatusNote(t *testing.T) {
+	r := support.Setup(t)
+	defer r.Close()
+
+	factory, err := models.CreateFactory(database.Conn(), r.Organization.ID, support.RandomName("factory"), "", "")
+	require.NoError(t, err)
+	canvas, nodeExecution, run := setupFactoryAppExecution(t, r, factory.ID)
+	order, err := factory.CreateWorkOrder(database.Conn(), "Note target", "", &r.User, nil, nil)
+	require.NoError(t, err)
+	ctx := NewFactoryContext(database.Conn(), canvas, nodeExecution)
+	notes := func() []models.FactoryWorkOrderStatusNote {
+		current, err := factory.FindWorkOrder(database.Conn(), order.ID)
+		require.NoError(t, err)
+		notes, err := current.StatusNotes()
+		require.NoError(t, err)
+		return notes
+	}
+
+	require.NoError(t, ctx.SetRunStatusNote("retry", "Waiting", ""), "a run without a task has no place for a note")
+	linkRunToWorkOrder(t, r, factory, order.ID, run.ID)
+	require.NoError(t, ctx.SetRunStatusNote("retry", "Waiting", ""), "a draft cannot carry a note")
+	assert.Empty(t, notes())
+
+	_, err = order.UpdateStatus(database.Conn(), models.FactoryWorkOrderStatusUpdate{ToState: models.FactoryWorkOrderStateOpen, Actor: &r.User})
+	require.NoError(t, err)
+	require.NoError(t, ctx.SetRunStatusNote("retry", "The agent starts again", "The runner stopped."))
+	require.Len(t, notes(), 1)
+	assert.Equal(t, "The agent starts again", notes()[0].Headline)
+	assert.Equal(t, "The runner stopped.", notes()[0].Body)
+
+	require.NoError(t, ctx.SetRunStatusNote("retry", "", ""))
+	assert.Empty(t, notes())
+}
+
 func TestFactoryContext_AddWorkOrderArtifact(t *testing.T) {
 	r := support.Setup(t)
 	defer r.Close()

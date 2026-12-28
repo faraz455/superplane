@@ -48,6 +48,10 @@ type FactoryContext interface {
 	// it. Any lifecycle transition clears the whole set. The order must
 	// be open.
 	SetWorkOrderStatusNote(params SetWorkOrderStatusNoteParams) (*WorkOrderStatusNote, error)
+	// SetRunStatusNote upserts a status note on the open work order of the
+	// current run. An empty headline removes the note. It does nothing when
+	// the run has no open work order, for example while a task is planned.
+	SetRunStatusNote(noteKey, headline, body string) error
 	AddPullRequest(params AddPullRequestParams) (*PullRequest, error)
 	UpdatePullRequest(params UpdatePullRequestParams) (*PullRequest, error)
 	FindPullRequest(params FindPullRequestParams) (*PullRequestMatch, error)

@@ -1008,6 +1008,36 @@ func (c *FactoryContext) SetWorkOrderStatusNote(params core.SetWorkOrderStatusNo
 	return statusNoteToCore(order, note), nil
 }
 
+func (c *FactoryContext) SetRunStatusNote(noteKey, headline, body string) error {
+	orderIDs, err := models.ListWorkOrderIDsByExecutionRunIDs(c.tx, []uuid.UUID{c.execution.RunID})
+	if err != nil {
+		return err
+	}
+	orderID, linked := orderIDs[c.execution.RunID]
+	if !linked {
+		return nil
+	}
+	order, err := c.resolveWorkOrder(orderID.String())
+	if err != nil {
+		return err
+	}
+	if !order.IsOpen() {
+		return nil
+	}
+	if headline == "" {
+		err = order.ClearStatusNote(c.tx, noteKey)
+	} else {
+		_, err = order.SetStatusNote(c.tx, models.FactoryWorkOrderStatusNoteParams{
+			Key: noteKey, Headline: headline, Body: body, Automation: c.automationRef(), Run: c.runRef(),
+		})
+	}
+	if err != nil {
+		return err
+	}
+	c.notifyWorkOrderUpdated(order.FactoryID, order.ID, factory.EventTypeOrderStatusNoteUpdated)
+	return nil
+}
+
 // FindWorkOrder resolves a work order by id or by an artifact key,
 // independent of the current run's `factory_work_order_executions` row.
 // This is what lets a plain webhook-triggered run (e.g. github.onPullRequest)

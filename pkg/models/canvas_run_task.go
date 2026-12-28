@@ -47,7 +47,7 @@ func matchRunTaskOrderIDs(tx *gorm.DB, canvas *Canvas, chains map[uuid.UUID][]uu
 	}
 	matched := make(map[uuid.UUID]uuid.UUID, len(chains))
 
-	executions, err := listWorkOrderIDsByExecutionRunIDs(tx, ancestorIDs(chains, pending))
+	executions, err := ListWorkOrderIDsByExecutionRunIDs(tx, ancestorIDs(chains, pending))
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +261,9 @@ type executionRunOrderRow struct {
 	WorkOrderID uuid.UUID
 }
 
-func listWorkOrderIDsByExecutionRunIDs(tx *gorm.DB, runIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+// ListWorkOrderIDsByExecutionRunIDs returns the work order that each run
+// works on as a line stage.
+func ListWorkOrderIDsByExecutionRunIDs(tx *gorm.DB, runIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	orders := map[uuid.UUID]uuid.UUID{}
 	if len(runIDs) == 0 {
 		return orders, nil

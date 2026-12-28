@@ -485,6 +485,8 @@ func (f *recordingBitbucketFactory) ReportWorkOrderCheck(core.ReportWorkOrderChe
 	return nil, nil
 }
 
+func (f *recordingBitbucketFactory) SetRunStatusNote(string, string, string) error { return nil }
+
 func (f *recordingBitbucketFactory) SetWorkOrderStatusNote(core.SetWorkOrderStatusNoteParams) (*core.WorkOrderStatusNote, error) {
 	return nil, nil
 }

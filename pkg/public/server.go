@@ -2407,6 +2407,14 @@ func (l *lazyWebhookFactory) SetWorkOrderStatusNote(params core.SetWorkOrderStat
 	return inner.SetWorkOrderStatusNote(params)
 }
 
+func (l *lazyWebhookFactory) SetRunStatusNote(noteKey, headline, body string) error {
+	inner, err := l.load()
+	if err != nil {
+		return err
+	}
+	return inner.SetRunStatusNote(noteKey, headline, body)
+}
+
 func (l *lazyWebhookFactory) AddPullRequest(params core.AddPullRequestParams) (*core.PullRequest, error) {
 	inner, err := l.load()
 	if err != nil {
