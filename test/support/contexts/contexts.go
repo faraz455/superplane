@@ -286,6 +286,7 @@ type ExecutionStateContext struct {
 	Cancelling     bool
 	Passed         bool
 	Cancelled      bool
+	Restarted      bool
 	FailureReason  string
 	FailureMessage string
 	Channel        string
@@ -357,6 +358,11 @@ func (c *ExecutionStateContext) Cancel() error {
 	c.Finished = true
 	c.Passed = false
 	c.Cancelled = true
+	return nil
+}
+
+func (c *ExecutionStateContext) Restart() error {
+	c.Restarted = true
 	return nil
 }
 

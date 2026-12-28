@@ -566,6 +566,7 @@ func (f *finishedExecutionState) IsFinished() bool {
 	return true
 }
 
+func (f *finishedExecutionState) Restart() error                { return nil }
 func (f *finishedExecutionState) SetKV(key, value string) error { return nil }
 func (f *finishedExecutionState) GetKV(key string) (string, error) {
 	return "", core.ErrExecutionKVNotFound

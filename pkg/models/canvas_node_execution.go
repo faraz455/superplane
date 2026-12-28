@@ -493,6 +493,24 @@ func (e *CanvasNodeExecution) StartInTransaction(tx *gorm.DB) error {
 		Error
 }
 
+// Restart makes a started execution pending, so the node
+// executor starts it again. A canceled or finished execution cannot restart.
+func (e *CanvasNodeExecution) Restart(tx *gorm.DB) error {
+	now := time.Now()
+	result := tx.Model(&CanvasNodeExecution{}).
+		Where("id = ? AND state = ?", e.ID, CanvasNodeExecutionStateStarted).
+		Updates(map[string]any{"state": CanvasNodeExecutionStatePending, "updated_at": now})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected != 1 {
+		return fmt.Errorf("cannot restart execution %s: it is not started", e.ID)
+	}
+	e.State = CanvasNodeExecutionStatePending
+	e.UpdatedAt = &now
+	return nil
+}
+
 func (e *CanvasNodeExecution) Pass(outputs map[string][]any) ([]CanvasEvent, error) {
 	var events []CanvasEvent
 	err := database.Conn().Transaction(func(tx *gorm.DB) error {

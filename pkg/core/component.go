@@ -176,6 +176,12 @@ type ExecutionStateContext interface {
 	 * No payloads are emitted.
 	 */
 	Cancel() error
+
+	/*
+	 * Runs the execution again from the start, with the same input.
+	 * The stored key values stay. Only an active execution can restart.
+	 */
+	Restart() error
 }
 
 /*
