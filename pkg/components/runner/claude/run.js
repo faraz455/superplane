@@ -392,7 +392,7 @@ function main() {
     writeStderr("usage: node run.js <prompt-file> [model] [thinking]\n");
     process.exit(2);
   }
-  runPrompt(args[0], args[1] || "", args[2] || "")
+  runPromptWithRecovery(args[0], args[1] || "", args[2] || "")
     .then((code) => process.exit(code))
     .catch((err) => {
       writeStderr(`${err && err.message ? err.message : err}\n`);
@@ -400,7 +400,63 @@ function main() {
     });
 }
 
-async function runPrompt(promptFile, model, thinking) {
+const RECOVERY_ATTEMPTS_ENV = "SUPERPLANE_RECOVERY_ATTEMPTS";
+const RECOVERY_DELAY_ENV = "SUPERPLANE_RECOVERY_DELAY_MS";
+const CONTINUE_PROMPT =
+  "The connection to the Claude service stopped before you finished. It works again. Continue from where you stopped.";
+
+function temporaryFailure(failure) {
+  if (!failure || failure.limit_resets_at) return false;
+  return (
+    ["rate_limit", "retryable"].includes(classifyClaudeProviderError(failure.message)) ||
+    /connection error|request timed out|socket hang up|etimedout|eai_again|econnrefused/i.test(failure.message)
+  );
+}
+
+// runPromptWithRecovery continues the session after a temporary error of the
+// provider, so the agent keeps the work that it did not push yet. The CLI
+// already tried each request again for a short time.
+async function runPromptWithRecovery(promptFile, model, thinking) {
+  const attempts = Number.parseInt(process.env[RECOVERY_ATTEMPTS_ENV], 10) || 0;
+  const firstDelay = Number.parseInt(process.env[RECOVERY_DELAY_ENV], 10) || 30000;
+  let file = promptFile;
+  for (let retries = 0; ; retries += 1) {
+    const exitCode = await runPrompt(file, model, thinking, retries);
+    if (exitCode === 0 || retries >= attempts || !temporaryFailure(readFailure())) {
+      return exitCode;
+    }
+    const delay = firstDelay * 4 ** retries;
+    println(`Claude is temporarily not available. Continuing in ${Math.ceil(delay / 1000)} seconds (attempt ${retries + 1} of ${attempts}).`);
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    file = continuationPromptFile(promptFile);
+  }
+}
+
+// continuationPromptFile returns the same prompt when the next turn starts a
+// new session, which has no memory of the first one.
+function continuationPromptFile(promptFile) {
+  const taskDir = process.env.SUPERPLANE_TASK_DIR;
+  if (!readSessionID(taskDir)) {
+    fs.writeFileSync(path.join(taskDir, "prompt_count"), "0\n");
+    return promptFile;
+  }
+  if (claudeContinuationArgs(1, readSessionID(taskDir)).length === 0) {
+    return promptFile;
+  }
+  const file = path.join(taskDir, "continue.txt");
+  fs.writeFileSync(file, `${CONTINUE_PROMPT}\n`);
+  return file;
+}
+
+function readFailure() {
+  try {
+    return JSON.parse(fs.readFileSync(process.env.SUPERPLANE_RESULT_FILE, "utf8")).failure;
+  } catch {
+    return undefined;
+  }
+}
+
+async function runPrompt(promptFile, model, thinking, retries = 0) {
   const sp = process.env.SUPERPLANE_TASK_DIR;
   if (!sp) {
     throw new Error("SUPERPLANE_TASK_DIR is required");
@@ -520,7 +576,7 @@ async function runPrompt(promptFile, model, thinking) {
     failed,
     model,
     failure: failed
-      ? promptFailure(exitCode, formatter.errorText(), stderr, formatter.limitResetsAt())
+      ? promptFailure(exitCode, formatter.errorText(), stderr, formatter.limitResetsAt(), retries)
       : undefined,
   });
   await reportSubscriptionUsage(formatter.subscriptionUsage());
@@ -845,7 +901,8 @@ function createFormatter(promptFile, onSession, activityOverride, model) {
     },
     // The time, in Unix seconds, when a usage limit that stopped the turn ends.
     limitResetsAt() {
-      return limitResetsAt;
+      const used = [...subscriptionWindows.values()].filter((window) => window.usedPercent >= 100 && window.resetsAt);
+      return limitResetsAt || Math.max(0, ...used.map((window) => window.resetsAt));
     },
   };
 }
@@ -883,7 +940,7 @@ function pipeRedactedStderr(stream) {
 
 // promptFailure is the "failure" field of the task result. SuperPlane reads
 // it to show the cause on the task.
-function promptFailure(exitCode, errorText, stderr, limitResetsAt) {
+function promptFailure(exitCode, errorText, stderr, limitResetsAt, retries) {
   const { failureMessage } = require(
     [__dirname, path.join(__dirname, "..")]
       .map((dir) => path.join(dir, "step_failure.js"))
@@ -895,6 +952,7 @@ function promptFailure(exitCode, errorText, stderr, limitResetsAt) {
     message: failureMessage(errorText || stderr),
   };
   if (limitResetsAt) failure.limit_resets_at = limitResetsAt;
+  if (retries) failure.retries = retries;
   return failure;
 }
 

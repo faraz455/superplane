@@ -3,6 +3,7 @@ package runner
 import (
 	_ "embed"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -23,6 +24,17 @@ type StepRecovery struct {
 }
 
 const recoveryPromptName = "recovery.txt"
+
+// EnvRecoveryAttempts tells the agent script how many times it can continue
+// its session after a temporary provider error.
+const EnvRecoveryAttempts = "SUPERPLANE_RECOVERY_ATTEMPTS"
+
+func AttachRecoveryAttempts(environment []TaskEnvironmentVariable, attempts int) []TaskEnvironmentVariable {
+	if attempts <= 0 {
+		return environment
+	}
+	return upsertEnvironment(environment, EnvRecoveryAttempts, strconv.Itoa(attempts))
+}
 
 // RecordStepFailures makes each command that is not a prompt save its exit
 // code and the end of its error output in the task result when it fails.

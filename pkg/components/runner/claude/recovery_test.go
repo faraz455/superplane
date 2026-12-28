@@ -191,3 +191,75 @@ func TestRecoveryAttemptsHaveALimit(t *testing.T) {
 		assert.Equal(t, valid, err == nil, "attempts %d: %v", attempts, err)
 	}
 }
+
+func TestClaudeContinuesItsSessionAfterATemporaryProviderError(t *testing.T) {
+	cli := `if [ "$(grep -c -- '--- call' "$SUPERPLANE_TASK_DIR/claude-calls")" -lt 3 ]; then
+  echo '{"type":"result","is_error":true,"session_id":"session-1","result":"API Error: 529 Overloaded"}'; exit 1
+fi
+` + claudeSuccess
+	run := runTaskWithFakeCLI(t, cli, recoverySteps("true"), "SUPERPLANE_RECOVERY_DELAY_MS=10", "SUPERPLANE_RECOVERY_ATTEMPTS=2")
+
+	require.NoError(t, run.err, run.output)
+	calls := strings.Split(run.read(t, "claude-calls"), "--- call\n")[1:]
+	require.Len(t, calls, 3)
+	assert.Contains(t, calls[0], "Do the task.")
+	for _, call := range calls[1:] {
+		assert.Contains(t, call, "--resume\nsession-1\n")
+		assert.Contains(t, call, "Continue from where you stopped.")
+		assert.NotContains(t, call, "Do the task.")
+	}
+	assert.Nil(t, run.failure(t))
+}
+
+func TestClaudeStartsThePromptAgainWithoutASession(t *testing.T) {
+	cli := `if [ "$(grep -c -- '--- call' "$SUPERPLANE_TASK_DIR/claude-calls")" -lt 2 ]; then echo "connection error" >&2; exit 1; fi
+` + claudeSuccess
+	run := runTaskWithFakeCLI(t, cli, recoverySteps("true"), "SUPERPLANE_RECOVERY_DELAY_MS=10", "SUPERPLANE_RECOVERY_ATTEMPTS=2")
+
+	require.NoError(t, run.err, run.output)
+	calls := strings.Split(run.read(t, "claude-calls"), "--- call\n")[1:]
+	require.Len(t, calls, 2)
+	assert.NotContains(t, calls[1], "--resume")
+	assert.Contains(t, calls[1], "Do the task.")
+}
+
+func TestClaudeStopsAtOnceWhenAPauseDoesNotHelp(t *testing.T) {
+	for name, cli := range map[string]string{
+		"usage limit": `echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1798477200}}'
+echo '{"type":"result","is_error":true,"session_id":"s","result":"Rate limit reached"}'; exit 1`,
+		"sign-in":     `echo '{"type":"result","is_error":true,"session_id":"s","result":"API Error: 401 authentication_error"}'; exit 1`,
+		"other error": `echo '{"type":"result","is_error":true,"session_id":"s","result":"Something else"}'; exit 1`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := runTaskWithFakeCLI(t, cli, recoverySteps("true"), "SUPERPLANE_RECOVERY_DELAY_MS=10", "SUPERPLANE_RECOVERY_ATTEMPTS=2")
+			require.Error(t, run.err)
+			assert.Equal(t, 1, strings.Count(run.read(t, "claude-calls"), "--- call"))
+			assert.NotContains(t, run.failure(t), "retries")
+		})
+	}
+}
+
+func TestClaudeReportsHowOftenItContinued(t *testing.T) {
+	run := runTaskWithFakeCLI(t, `echo '{"type":"result","is_error":true,"session_id":"s","result":"API Error: 529 Overloaded"}'; exit 1`,
+		recoverySteps("true"), "SUPERPLANE_RECOVERY_DELAY_MS=10", "SUPERPLANE_RECOVERY_ATTEMPTS=2")
+
+	require.Error(t, run.err)
+	assert.Equal(t, 3, strings.Count(run.read(t, "claude-calls"), "--- call"))
+	assert.Equal(t, float64(2), run.failure(t)["retries"])
+}
+
+func TestExecuteTellsTheAgentHowOftenItCanRecover(t *testing.T) {
+	tasks := &contexts.RunnerTaskContext{}
+	config := recoverySteps("true")
+	config["machineType"] = testRunnerMachineType
+	config["credentials"] = map[string]any{"source": runner.CredentialsSourceSecret, "secret": map[string]any{"secret": "anthropic", "key": "api_key"}}
+	require.NoError(t, (&RunClaudeCode{}).Execute(core.ExecutionContext{
+		OrganizationID: uuid.NewString(), RunnerTasks: tasks, Configuration: config, HTTP: &contexts.HTTPContext{},
+		Secrets:        &contexts.SecretsContext{Values: map[string][]byte{"anthropic/api_key": []byte("sk-test-key")}},
+		Webhook:        &contexts.NodeWebhookContext{},
+		ExecutionState: &contexts.ExecutionStateContext{}, Requests: &contexts.RequestContext{},
+	}))
+	var request createTaskRequest
+	require.NoError(t, json.Unmarshal(tasks.Payload, &request))
+	assert.Equal(t, "2", requireEnvironmentValue(t, request.Environment, runner.EnvRecoveryAttempts))
+}

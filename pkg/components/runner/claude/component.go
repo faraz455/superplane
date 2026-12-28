@@ -175,6 +175,7 @@ func (c *RunClaudeCode) Execute(ctx core.ExecutionContext) error {
 		}
 	}
 
+	environment = runner.AttachRecoveryAttempts(environment, spec.RecoveryAttempts)
 	environment = runner.AttachPlanningSessionEnv(ctx, environment, spec.ExecutionTimeoutSeconds)
 	environment = runner.AttachArtifactUploadEnv(ctx, environment, spec.ExecutionTimeoutSeconds, spec.IncludeVisualEvidence)
 
