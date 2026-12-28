@@ -88,7 +88,8 @@ spec:
 
               1/ Follow the conventions of each repository for the title, description, language, writing style, and formatting. Discover and use the applicable pull request template. Apply the writing guidance below within these requirements.
               2/ When the task changes more than one repository, name the related pull requests in each description.
-              3/ Do not add closing keywords (Closes, Fixes, Resolves) or the task link. SuperPlane adds the task link.
+              3/ Do not add closing keywords (Closes, Fixes, Resolves). Bitbucket does not use them.
+              4/ Describe only the work. Do not mention SuperPlane, the task, the task key, or the agent in the title or the description.
 
               Write for the reviewer:
 

@@ -208,7 +208,7 @@ const OPEN_PULL_REQUEST = {
   definition: {
     name: "open_pull_request",
     description:
-      "Push the current branch of one workspace repository and open its pull request on this task. If the branch already has an open pull request, SuperPlane updates its title and description. Call it once for each repository that you changed. directory is repo for the primary repository or context/<owner>/<name> for another workspace repository. The tool commits uncommitted changes and fails when the branch has no commits ahead of the base branch. SuperPlane adds the task link and closing keywords to the description.",
+      "Push the current branch of one workspace repository and open its pull request on this task. If the branch already has an open pull request, SuperPlane updates its title and description. Call it once for each repository that you changed. directory is repo for the primary repository or context/<owner>/<name> for another workspace repository. The tool commits uncommitted changes and fails when the branch has no commits ahead of the base branch. Closing keywords are added to the description automatically. Describe only the work. Do not mention SuperPlane or the task in the title or the description.",
     inputSchema: {
       type: "object",
       properties: {
