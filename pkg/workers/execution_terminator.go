@@ -264,6 +264,7 @@ func (w *ExecutionTerminator) cancelComponent(
 		Usage:          contexts.NewUsageContext(orgUUID, execution),
 		HostedLLM:      contexts.NewHostedLLMContext(tx, w.encryptor, orgUUID, canvas.FactoryID),
 		RunnerTasks:    contexts.NewRunnerTaskContext(tx, w.encryptor, orgUUID),
+		Factory:        contexts.NewFactoryContext(tx, canvas, execution),
 	}
 
 	if node.AppInstallationID != nil {

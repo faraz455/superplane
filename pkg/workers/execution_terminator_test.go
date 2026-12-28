@@ -68,6 +68,7 @@ func Test__ExecutionTerminator__InvokesComponentCancel(t *testing.T) {
 		CancelFunc: func(ctx core.ExecutionContext) error {
 			cancelCalled = true
 			assert.NotNil(t, ctx.Usage)
+			assert.NotNil(t, ctx.Factory)
 			return nil
 		},
 	})
