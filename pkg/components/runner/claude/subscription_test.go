@@ -123,6 +123,8 @@ if (env.CLAUDE_CODE_OAUTH_TOKEN !== "superplane-proxy"
   || env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN
   || env.CLAUDE_CONFIG_DIR !== env.SUPERPLANE_TASK_DIR + "/claude-config"
   || argv.includes("--bare") || !argv.includes("--strict-mcp-config")) process.exit(2);
+const { attribution } = JSON.parse(argv[argv.indexOf("--settings") + 1]);
+if (attribution.commit !== "" || attribution.pr !== "") process.exit(4);
 fetch(env.ANTHROPIC_BASE_URL + "/v1/messages", {
   method: "POST", headers: {Authorization: "Bearer " + env.CLAUDE_CODE_OAUTH_TOKEN},
 }).then((response) => {

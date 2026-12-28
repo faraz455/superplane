@@ -295,6 +295,10 @@ function subscriptionAuthEnabled(env = process.env) {
   );
 }
 
+// Claude Code adds its own name to commits and pull requests by default.
+// An empty text turns that off.
+const ATTRIBUTION_SETTINGS = JSON.stringify({ attribution: { commit: "", pr: "" } });
+
 function claudeIsolationArgs(env = process.env) {
   if (!subscriptionAuthEnabled(env)) {
     return ["--bare"];
@@ -484,6 +488,8 @@ async function runPrompt(promptFile, model, thinking, retries = 0) {
 
   const claudeArgs = [
     ...claudeIsolationArgs(),
+    "--settings",
+    ATTRIBUTION_SETTINGS,
     "-p",
     "--output-format",
     "stream-json",
