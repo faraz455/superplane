@@ -56,7 +56,8 @@ const (
 	intakeAddRunErrorComponent = "addRunError"
 	intakeAddRunErrorMessage   = `{{ previous().data.error ?? "The analysis agent failed. Open the agent logs to find the cause." }}`
 
-	intakeAnalysisTimeoutSeconds = 1800
+	intakeAnalysisTimeoutSeconds   = 1800
+	intakeAnalysisRecoveryAttempts = 2
 
 	// intakeConcurrencyMax is how many items an intake node works on at once.
 	// A node runs one execution at a time by default, which makes a batch of
@@ -665,6 +666,9 @@ func intakeSettingsOrDefault(source string, settings intakeSettings) intakeSetti
 func intakeRefinementConfiguration(agent *intakeAgent, vcsName string) map[string]any {
 	configuration := intakeRunnerConfiguration(agent, vcsName)
 	configuration[runner.SkipSetupCommandsField] = true
+	if agent.component() == runnerClaudeCode {
+		configuration["recoveryAttempts"] = intakeAnalysisRecoveryAttempts
+	}
 	configuration["steps"] = []any{
 		map[string]any{
 			"name":             "Refine Task",
