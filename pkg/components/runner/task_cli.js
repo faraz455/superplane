@@ -207,6 +207,14 @@ const COMMANDS = [
     tool: "list_pull_requests",
   },
   {
+    // Only for steps that run before the agent, so agents get no tool for it.
+    words: ["task", "pr", "check"],
+    usage: "superplane task pr check",
+    flags: [],
+    run: (_input, client) => client.request("GET", "/api/v1/runner/task/pull-requests/access"),
+    line: () => "The task can open pull requests.",
+  },
+  {
     words: ["task", "pr", "review-candidates"],
     usage: "superplane task pr review-candidates [--pull-request-id ID]",
     flags: ["pull-request-id"],
@@ -431,11 +439,13 @@ async function main(argv, env = process.env, fetchImpl = fetch, stdout = process
       return 0;
     }
     const { command, input } = parseCommand(argv, env);
-    if (!command.tool) {
+    if (!command.tool && !command.run) {
       throw new Error(`superplane ${command.words.join(" ")} is not available yet`);
     }
     const toolInput = command.prepare ? command.prepare(input) : input;
-    const result = await callTool(command.tool, toolInput, env, fetchImpl);
+    const result = command.run
+      ? await command.run(toolInput, createClient(env, fetchImpl))
+      : await callTool(command.tool, toolInput, env, fetchImpl);
     const shown = command.line ? command.line(result) : JSON.stringify(render(result));
     stdout.write(`${String(shown ?? "").trim()}\n`);
   } catch (error) {

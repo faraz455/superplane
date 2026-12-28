@@ -76,6 +76,21 @@ func (s *Server) handleRunnerOpenPullRequest(w http.ResponseWriter, r *http.Requ
 	_ = writeJSON(w, http.StatusOK, runnerPullRequestViewFrom(pullRequest))
 }
 
+// handleRunnerCheckPullRequestAccess answers 403 when the Git host refuses
+// pull requests in the task repository.
+func (s *Server) handleRunnerCheckPullRequestAccess(w http.ResponseWriter, r *http.Request) {
+	target, ok := s.runnerOwnerTarget(runneraction.ScopePullRequestsWrite)(w, r)
+	if !ok {
+		return
+	}
+	err := s.pullRequestPublisher.CheckTaskPullRequestAccess(r.Context(), s.ownerDeps(), target.factory, target.order)
+	if err != nil {
+		writeRunnerPullRequestError(w, err)
+		return
+	}
+	_ = writeJSON(w, http.StatusOK, map[string]any{"allowed": true})
+}
+
 func (s *Server) handleRunnerListPullRequests(w http.ResponseWriter, r *http.Request) {
 	target, ok := s.runnerOwnerTarget(runneraction.ScopePullRequestsRead)(w, r)
 	if !ok {
@@ -251,11 +266,14 @@ func writeRunnerGitHubPullRequestError(w http.ResponseWriter, err error) {
 
 func writeRunnerPullRequestError(w http.ResponseWriter, err error) {
 	var inputErr *factoryactions.TaskPullRequestInputError
+	var accessErr *factoryactions.TaskPullRequestAccessError
 	var githubErr *github.ErrorResponse
 	var bitbucketErr *bitbucket.APIError
 	switch {
 	case errors.As(err, &inputErr):
 		http.Error(w, inputErr.Error(), http.StatusBadRequest)
+	case errors.As(err, &accessErr):
+		http.Error(w, accessErr.Error(), http.StatusForbidden)
 	case errors.Is(err, models.ErrFactoryPullRequestRepositoryNotInWorkspace):
 		http.Error(w, "The pull request repository is not in this workspace.", http.StatusBadRequest)
 	case errors.Is(err, factoryactions.ErrTaskPullRequestProviderUnsupported),

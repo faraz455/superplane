@@ -468,6 +468,7 @@ test("task help lists a command for every global tool", async () => {
     "superplane task check remove",
     "superplane task pr open",
     "superplane task pr list",
+    "superplane task pr check",
     "superplane task move",
     "superplane task attach",
   ]) {
@@ -722,6 +723,25 @@ test("superplane task pr open reads the body file and resolves the directory", (
     directory: path.resolve("context/acme/web"),
     draft: true,
   });
+});
+
+test("superplane task pr check fails with the reason that the server gives", async () => {
+  const reason = "GitHub does not allow SuperPlane to open pull requests in acme/web: Bad credentials";
+  const answers = [{ status: 200, body: '{"allowed":true}' }, { status: 403, body: reason }];
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    const { status, body } = answers.shift();
+    return { ok: status === 200, status, text: async () => body };
+  };
+  let stderr = "";
+  const quiet = { write() {} };
+  const errors = { write: (chunk) => { stderr += chunk; } };
+
+  assert.equal(await main(["task", "pr", "check"], env, fetchImpl, quiet, errors), 0);
+  assert.equal(await main(["task", "pr", "check"], env, fetchImpl, quiet, errors), 1);
+  assert.equal(stderr, `${reason}\n`);
+  assert.ok(urls.every((url) => url.endsWith("/api/v1/runner/task/pull-requests/access")));
 });
 
 test("superplane task check list uses SUPERPLANE_TASK_ID when --task is omitted", async () => {

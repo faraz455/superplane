@@ -25,6 +25,7 @@ import (
 	"github.com/superplanehq/superplane/test/support"
 	testcontexts "github.com/superplanehq/superplane/test/support/contexts"
 	mocks "github.com/superplanehq/superplane/test/support/mocks/github"
+	"gorm.io/gorm"
 )
 
 const githubToolsTestSource = `apiVersion: v2
@@ -234,7 +235,21 @@ func TestRunnerTaskPullRequests(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
 	assert.Contains(t, rec.Body.String(), "GitHub integration is not connected")
 
+	rec = runnerRequest(t, server, http.MethodGet, token, "/api/v1/runner/task/pull-requests/access", "")
+	assert.Equal(t, http.StatusOK, rec.Code, "a task without a repository has nothing to check")
+	require.NoError(t, db.Model(order).Updates(map[string]any{"repository": "acme/api", "default_branch": "main"}).Error)
+	server.pullRequestPublisher.GitHub = func(*gorm.DB, factoryactions.IntakeDependencies, *models.Factory) (factoryactions.TaskPullRequestGitHubAPI, error) {
+		return common.NewClient(mocks.IntegrationContextForNewSetupFlow(), &testcontexts.HTTPContext{
+			Responses: []*http.Response{mocks.GitHubResponse(http.StatusForbidden, `{"message":"Resource not accessible by personal access token"}`)},
+		})
+	}
+	rec = runnerRequest(t, server, http.MethodGet, token, "/api/v1/runner/task/pull-requests/access", "")
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+	assert.Contains(t, rec.Body.String(), "pull requests in acme/api: Resource not accessible by personal access token")
+
 	readOnly := runnerTokenWithScopes(t, token, runner.ScopePullRequestsRead)
+	rec = runnerRequest(t, server, http.MethodGet, readOnly, "/api/v1/runner/task/pull-requests/access", "")
+	assert.Equal(t, http.StatusForbidden, rec.Code)
 	rec = runnerRequest(t, server, http.MethodPost, readOnly, "/api/v1/runner/task/pull-requests",
 		`{"repository":"acme/api","head":"feature","base":"main","title":"Change"}`)
 	assert.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())

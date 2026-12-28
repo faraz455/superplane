@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/go-github/v84/github"
+	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/superplanehq/superplane/pkg/database"
 	"github.com/superplanehq/superplane/pkg/grpc/actions/messages"
@@ -169,6 +171,63 @@ func (p TaskPullRequestPublisher) OpenTaskPullRequest(
 		log.WithError(err).Warnf("Failed to publish factory work order updated for order %s", order.ID)
 	}
 	return pullRequest, nil
+}
+
+// TaskPullRequestAccessError says that the Git host does not let SuperPlane
+// open pull requests in a repository. Its message is safe to show.
+type TaskPullRequestAccessError struct {
+	Repository string
+	Reason     string
+}
+
+func (e *TaskPullRequestAccessError) Error() string {
+	return fmt.Sprintf("GitHub does not allow SuperPlane to open pull requests in %s: %s", e.Repository, e.Reason)
+}
+
+// CheckTaskPullRequestAccess fails when GitHub refuses pull requests in the
+// task repository, so a task can stop before the agent does the work. GitHub
+// has no request that reads this permission. The check asks for a pull
+// request from a branch that does not exist: GitHub answers 422 when the
+// token has the permission, and creates nothing.
+//
+// Other failures do not block the task, because they can pass before the
+// agent opens its pull request.
+func (p TaskPullRequestPublisher) CheckTaskPullRequestAccess(
+	ctx context.Context,
+	deps IntakeDependencies,
+	factory *models.Factory,
+	order *models.FactoryWorkOrder,
+) error {
+	if factory.OnboardingConfigValue().EffectiveVCSProvider() != models.ProviderGitHub ||
+		order.Repository == nil || order.DefaultBranch == nil {
+		return nil
+	}
+	repository := strings.TrimSpace(*order.Repository)
+	base := strings.TrimSpace(*order.DefaultBranch)
+	if repository == "" || base == "" {
+		return nil
+	}
+	client, err := p.GitHub(database.DB(ctx), deps, factory)
+	if err != nil {
+		return ErrTaskPullRequestGitHubNotConnected
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, taskPullRequestHostTimeout)
+	defer cancel()
+	_, _, err = client.CreatePullRequest(ctx, repository, &github.NewPullRequest{
+		Title: github.Ptr("Access check"),
+		Head:  github.Ptr("access-check-" + uuid.NewString()),
+		Base:  github.Ptr(base),
+	})
+	var rejection *github.ErrorResponse
+	if !errors.As(err, &rejection) || rejection.Response == nil {
+		return nil
+	}
+	switch rejection.Response.StatusCode {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound:
+		return &TaskPullRequestAccessError{Repository: repository, Reason: rejection.Message}
+	}
+	return nil
 }
 
 func (p TaskPullRequestPublisher) openGitHubTaskPullRequest(

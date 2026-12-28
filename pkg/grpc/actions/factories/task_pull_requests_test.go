@@ -3,6 +3,7 @@ package factories
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"testing"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 
 type fakeTaskPullRequestGitHub struct {
 	defaultBranch string
+	createError   error
 	open          map[string][]*github.PullRequest
 	created       []*github.NewPullRequest
 	edited        []*github.PullRequest
@@ -44,6 +46,9 @@ func (f *fakeTaskPullRequestGitHub) ListPullRequests(_ context.Context, reposito
 func (f *fakeTaskPullRequestGitHub) CreatePullRequest(_ context.Context, repository string, request *github.NewPullRequest) (*github.PullRequest, *github.Response, error) {
 	f.calls++
 	f.created = append(f.created, request)
+	if f.createError != nil {
+		return nil, nil, f.createError
+	}
 	number := len(f.created)
 	pullRequest := &github.PullRequest{
 		ID:      github.Ptr(int64(1000 + number)),
@@ -70,6 +75,49 @@ func (f *fakeTaskPullRequestGitHub) EditPullRequest(_ context.Context, repositor
 		}
 	}
 	return nil, nil, fmt.Errorf("pull request %d not found", number)
+}
+
+func TestCheckTaskPullRequestAccess(t *testing.T) {
+	repository, branch := "acme/api", "main"
+	order := &models.FactoryWorkOrder{Repository: &repository, DefaultBranch: &branch}
+	gitHubError := func(status int, message string) error {
+		return &github.ErrorResponse{Response: &http.Response{StatusCode: status}, Message: message}
+	}
+	for _, tc := range []struct {
+		name     string
+		response error
+		expected string
+	}{
+		{"GitHub rejects only the branch", gitHubError(http.StatusUnprocessableEntity, "Validation Failed"), ""},
+		{"token without the permission", gitHubError(http.StatusForbidden, "Resource not accessible by personal access token"),
+			"GitHub does not allow SuperPlane to open pull requests in acme/api: Resource not accessible by personal access token"},
+		{"expired token", gitHubError(http.StatusUnauthorized, "Bad credentials"),
+			"GitHub does not allow SuperPlane to open pull requests in acme/api: Bad credentials"},
+		{"repository that the token cannot see", gitHubError(http.StatusNotFound, "Not Found"),
+			"GitHub does not allow SuperPlane to open pull requests in acme/api: Not Found"},
+		{"GitHub outage does not block the task", gitHubError(http.StatusBadGateway, "Bad Gateway"), ""},
+		{"rate limit does not block the task", &github.RateLimitError{Message: "API rate limit exceeded"}, ""},
+		{"timeout does not block the task", context.DeadlineExceeded, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &fakeTaskPullRequestGitHub{createError: tc.response}
+			publisher := TaskPullRequestPublisher{GitHub: func(*gorm.DB, IntakeDependencies, *models.Factory) (TaskPullRequestGitHubAPI, error) {
+				return fake, nil
+			}}
+
+			err := publisher.CheckTaskPullRequestAccess(context.Background(), IntakeDependencies{}, &models.Factory{}, order)
+
+			if tc.expected == "" {
+				require.NoError(t, err)
+			} else {
+				require.EqualError(t, err, tc.expected)
+			}
+			require.Len(t, fake.created, 1)
+			assert.Equal(t, "main", fake.created[0].GetBase())
+			assert.NotEmpty(t, fake.created[0].GetHead())
+			assert.NotEqual(t, "main", fake.created[0].GetHead())
+		})
+	}
 }
 
 func TestOpenTaskPullRequest(t *testing.T) {
