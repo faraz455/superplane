@@ -85,7 +85,7 @@ Example:
 - **Anthropic API Key**: SuperPlane secret or Claude integration used as ` + "`ANTHROPIC_API_KEY`" + `.
 - **Model**: Select a model from Workspace Models.
 - **Working directory**: Optional starting directory.
-- **Recovery attempts**: Optional number of times that Claude can fix a failed bash step that runs after a prompt. Claude gets the error in the same session, and then the step runs again. Defaults to **0**.
+- **Recovery attempts**: Optional number of times that Claude can fix a failed bash step that runs after a prompt. Claude gets the error in the same session, and then the step runs again. It is also the number of times that the task starts again after a temporary problem, such as a lost runner or a usage limit that resets in the next hours. Defaults to **0**.
 - **Execution timeout**: Optional wall-clock limit in seconds (1–86400). Defaults to **3600** (1 hour).
 
 Use **Run SuperPlane Agent** for SuperPlane-hosted credentials.
@@ -237,13 +237,18 @@ func (c *RunClaudeCode) injectCredentials(ctx core.ExecutionContext, environment
 }
 
 func (c *RunClaudeCode) Hooks() []core.Hook {
-	return []core.Hook{{Name: runner.HookPoll, Type: core.HookTypeInternal}}
+	return []core.Hook{
+		{Name: runner.HookPoll, Type: core.HookTypeInternal},
+		{Name: runner.HookRetry, Type: core.HookTypeInternal},
+	}
 }
 
 func (c *RunClaudeCode) HandleHook(ctx core.ActionHookContext) error {
 	switch ctx.Name {
 	case runner.HookPoll:
 		return runner.PollTask(ctx, FinishedEventType)
+	case runner.HookRetry:
+		return runner.RetryTask(ctx)
 	default:
 		return fmt.Errorf("unknown hook: %s", ctx.Name)
 	}
@@ -254,6 +259,7 @@ func (c *RunClaudeCode) HandleWebhook(ctx core.WebhookRequestContext) (int, *cor
 }
 
 func (c *RunClaudeCode) Cancel(ctx core.ExecutionContext) error {
+	runner.CancelRetry(ctx)
 	return runner.CancelTask(ctx, FinishedEventType)
 }
 

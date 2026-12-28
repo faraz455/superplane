@@ -36,6 +36,9 @@ type recordedFailure struct {
 	ExitCode      int    `json:"exit_code"`
 	Message       string `json:"message"`
 	LimitResetsAt int64  `json:"limit_resets_at"`
+	// Retries is how many times the agent already continued its session
+	// after this failure.
+	Retries int `json:"retries"`
 }
 
 // failureReason says why a task failed and what the user can do about it.
@@ -47,6 +50,7 @@ type failureReason struct {
 	Detail   string
 	Advice   string
 	ResetsAt time.Time
+	Retries  int
 }
 
 func (r failureReason) Message() string {
@@ -103,10 +107,12 @@ func taskFailureReason(task *core.RunnerTask, finishedEventType string, configur
 	if failure == nil {
 		return unrecordedFailure(task)
 	}
+	reason := stepFailure(failure)
 	if failure.Source == "agent" {
-		return agentFailure(failure)
+		reason = agentFailure(failure)
 	}
-	return stepFailure(failure)
+	reason.Retries = failure.Retries
+	return reason
 }
 
 func recordedTaskFailure(result json.RawMessage) *recordedFailure {

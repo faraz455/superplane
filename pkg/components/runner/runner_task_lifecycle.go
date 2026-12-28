@@ -60,6 +60,12 @@ func pollTask(ctx core.ActionHookContext, finishedEventType string) error {
 		if err := saveCursorResult(ctx.Metadata, task, finishedEventType); err != nil {
 			return err
 		}
+		if scheduled, err := scheduleTaskRetry(ctx, task, finishedEventType); err != nil {
+			return err
+		} else if scheduled {
+			recordTaskUsage(ctx.ExecutionState, task, finishedEventType, ctx.Logger, ctx.Usage, ctx.Configuration)
+			return nil
+		}
 		err := processTaskStatus(ctx.ExecutionState, task, finishedEventType, organizationID, ctx.Logger, ctx.Usage, ctx.Configuration)
 		revokeOpenRouterChildKeyOrReschedule(ctx)
 		return err
@@ -88,13 +94,7 @@ func processTaskStatus(
 	}
 
 	// Record final usage even if the node finished before the runner task.
-	RecordRunnerLLMUsage(usage, logger, finishedEventType, configuration, task.Result)
-	RecordRunnerComputeUsage(usage, logger, state, configuration, task)
-	notBefore := time.Time{}
-	if task.StartedAt != nil {
-		notBefore = *task.StartedAt
-	}
-	RecordRunnerModelCallOutcomes(logger, task.ID, finishedEventType, configuration, task.Result, notBefore)
+	recordTaskUsage(state, task, finishedEventType, logger, usage, configuration)
 
 	if state.IsFinished() {
 		return nil
@@ -105,7 +105,7 @@ func processTaskStatus(
 	}
 
 	channel := FailedOutputChannel
-	if strings.ToLower(strings.TrimSpace(task.State)) == "succeeded" && taskExitCode(task) == 0 {
+	if taskSucceeded(task) {
 		channel = PassedOutputChannel
 	}
 
@@ -160,6 +160,23 @@ func processTaskStatus(
 	return state.Emit(channel, finishedEventType, []any{out})
 }
 
+func recordTaskUsage(
+	state core.ExecutionStateContext,
+	task *core.RunnerTask,
+	finishedEventType string,
+	logger *log.Entry,
+	usage core.UsageRecorder,
+	configuration any,
+) {
+	RecordRunnerLLMUsage(usage, logger, finishedEventType, configuration, task.Result)
+	RecordRunnerComputeUsage(usage, logger, state, configuration, task)
+	notBefore := time.Time{}
+	if task.StartedAt != nil {
+		notBefore = *task.StartedAt
+	}
+	RecordRunnerModelCallOutcomes(logger, task.ID, finishedEventType, configuration, task.Result, notBefore)
+}
+
 func taskFailureMessage(task *core.RunnerTask, finishedEventType string, result any) string {
 	message := strings.TrimSpace(task.ErrorMessage)
 	if (finishedEventType != "runnerCodex.finished" && finishedEventType != "runnerCursor.finished") || !strings.EqualFold(strings.TrimSpace(task.State), "failed") {
@@ -181,6 +198,10 @@ func taskFailureMessage(task *core.RunnerTask, finishedEventType string, result 
 		return strings.TrimSpace(providerError)
 	}
 	return message
+}
+
+func taskSucceeded(task *core.RunnerTask) bool {
+	return strings.EqualFold(strings.TrimSpace(task.State), "succeeded") && taskExitCode(task) == 0
 }
 
 func taskCanceled(task *core.RunnerTask) bool {

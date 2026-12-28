@@ -1704,6 +1704,7 @@ Example:
 - **Anthropic API Key**: SuperPlane secret or Claude integration used as `ANTHROPIC_API_KEY`.
 - **Model**: Select a model from Workspace Models.
 - **Working directory**: Optional starting directory.
+- **Recovery attempts**: Optional number of times that Claude can fix a failed bash step that runs after a prompt. Claude gets the error in the same session, and then the step runs again. It is also the number of times that the task starts again after a temporary problem, such as a lost runner or a usage limit that resets in the next hours. Defaults to **0**.
 - **Execution timeout**: Optional wall-clock limit in seconds (1–86400). Defaults to **3600** (1 hour).
 
 Use **Run SuperPlane Agent** for SuperPlane-hosted credentials.

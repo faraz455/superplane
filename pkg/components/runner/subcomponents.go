@@ -10,6 +10,7 @@ import (
 const (
 	MachineTypeFieldName              = configurationFieldMachineType
 	HookPoll                          = hookActionPoll
+	HookRetry                         = hookActionRetry
 	MaxExecutionTimeoutSecondsRequest = maxExecutionTimeoutSecondsRequest
 )
 

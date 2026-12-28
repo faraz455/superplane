@@ -374,7 +374,7 @@ func AgentRecoveryAttemptsField() configuration.Field {
 		Type:        configuration.FieldTypeNumber,
 		Required:    false,
 		Default:     0,
-		Description: "When a bash step after a prompt fails, the agent gets the error and fixes it, and the step runs again. This is the maximum number of attempts for each step. 0 turns recovery off.",
+		Description: "When a bash step after a prompt fails, the agent gets the error and fixes it, and the step runs again. The task also starts again after a temporary problem, such as a lost runner or a usage limit. This is the maximum number of attempts for each. 0 turns recovery off.",
 		TypeOptions: &configuration.TypeOptions{
 			Number: &configuration.NumberTypeOptions{
 				Min: IntPtr(0),
