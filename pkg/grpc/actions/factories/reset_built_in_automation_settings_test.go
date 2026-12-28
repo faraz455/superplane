@@ -1524,7 +1524,7 @@ func TestInstallationResetPreservesMergeConfidencePublishing(t *testing.T) {
 		factory, err := models.CreateFactory(db, r.Organization.ID, support.RandomName("factory"), "", "")
 		require.NoError(t, err)
 		canvas := resetTestTemplate(t, r, factory, "risk-score", provider, func(doc *yaml.Canvas) {
-			findYAMLNode(t, doc, "publish-merge-confidence").Configuration["enabled"] = false
+			findYAMLNode(t, doc, "publish-merge-confidence").Configuration["enabled"] = true
 		})
 		saved = append(saved, canvas)
 	}
@@ -1535,7 +1535,7 @@ func TestInstallationResetPreservesMergeConfidencePublishing(t *testing.T) {
 	assert.Equal(t, 2, result.Reset)
 	for _, canvas := range saved {
 		version := resetTestLiveVersion(t, canvas)
-		assert.Equal(t, false, findIntakeNode(version.Nodes, "publish-merge-confidence").Configuration["enabled"])
+		assert.Equal(t, true, findIntakeNode(version.Nodes, "publish-merge-confidence").Configuration["enabled"])
 		source := "publish-merge-confidence"
 		if findIntakeNode(version.Nodes, "comment-merge-confidence") != nil {
 			source = "comment-merge-confidence"
@@ -1551,7 +1551,7 @@ func TestInstallationResetPreservesMergeConfidencePublishing(t *testing.T) {
 		require.NoError(t, err)
 		doc, err := yaml.CanvasFromYAML([]byte(restored.canvasYAML))
 		require.NoError(t, err)
-		assert.Equal(t, true, findYAMLNode(t, doc, "publish-merge-confidence").Configuration["enabled"])
+		assert.Equal(t, false, findYAMLNode(t, doc, "publish-merge-confidence").Configuration["enabled"])
 	}
 }
 

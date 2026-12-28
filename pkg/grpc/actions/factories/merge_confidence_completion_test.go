@@ -41,6 +41,7 @@ func completionFixture(t *testing.T, provider string) publicationFixture {
 		for _, node := range doc.Nodes() {
 			if node.ID == "publish-merge-confidence" {
 				node.ID = "publish"
+				node.Configuration["enabled"] = true
 				*findIntakeNode(version.Nodes, "publish") = node
 				require.NoError(t, f.db.Model(&models.CanvasNode{}).Where("workflow_id = ? AND node_id = ?", f.canvas.ID, "publish").Updates(map[string]any{
 					"name": node.Name, "ref": datatypes.NewJSONType(node.Ref), "configuration": datatypes.NewJSONType(node.Configuration),

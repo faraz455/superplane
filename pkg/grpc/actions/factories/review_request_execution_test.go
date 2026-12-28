@@ -362,9 +362,12 @@ func reviewRequestCompletedProducer(t *testing.T, host *reviewRequestHTTP, score
 	require.NoError(t, err)
 	require.Contains(t, permitted, "claude-sonnet-4-6", "the fixture must configure an allowed agent before executing its graphs")
 	input := factoryTemplateInput{appName: "Merge confidence", installParams: map[string]string{"appRepository": "acme/app", "enabledChecks": "security"}}
+	// The report is off by default. These tests need its description section.
+	configuration := map[string]any{"publishResults": true}
 	if len(settings) > 0 {
-		input.agentSettings = map[string]*factoryAgentSettings{"assess-risk": {component: "runnerClaudeCode", configuration: settings[0]}}
+		configuration = settings[0]
 	}
+	input.agentSettings = map[string]*factoryAgentSettings{"assess-risk": {component: "runnerClaudeCode", configuration: configuration}}
 	f.canvas = reviewRequestTestCanvasWith(t, f, "risk-score", input)
 	return emitReviewRequestReport(t, f, host, score)
 }

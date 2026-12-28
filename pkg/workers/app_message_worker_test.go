@@ -188,6 +188,10 @@ func bitbucketCompletionMessage(t *testing.T, r *support.ResourceRegistry) (*mod
 	require.NoError(t, err)
 	var nodes []models.CanvasNode
 	for _, node := range doc.Nodes() {
+		if node.ID == "publish-merge-confidence" {
+			// The description section is off by default.
+			node.Configuration["enabled"] = true
+		}
 		nodes = append(nodes, models.CanvasNode{NodeID: node.ID, Name: node.Name, Type: node.Type,
 			Ref: datatypes.NewJSONType(node.Ref), Configuration: datatypes.NewJSONType(node.Configuration)})
 	}

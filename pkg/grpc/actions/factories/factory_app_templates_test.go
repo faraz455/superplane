@@ -286,7 +286,7 @@ func TestMaterializeRiskScoreTemplate(t *testing.T) {
 	for _, channel := range []string{"passed", "failed"} {
 		assert.Contains(t, canvas.Spec.Edges, yaml.Edge{SourceID: "assess-risk", TargetID: "publish-merge-confidence", Channel: channel})
 	}
-	assert.Equal(t, true, findYAMLNode(t, canvas, "publish-merge-confidence").Configuration["enabled"])
+	assert.Equal(t, false, findYAMLNode(t, canvas, "publish-merge-confidence").Configuration["enabled"], "new installations keep the report out of the description")
 
 	assert.NotContains(t, result.canvasYAML, "github.createIssueComment")
 	assert.NotContains(t, result.canvasYAML, "github.publishCommitStatus")
@@ -355,7 +355,7 @@ func TestMaterializeRiskScoreTemplateBitbucket(t *testing.T) {
 	assert.Equal(t, &yaml.IntegrationRef{ID: "bitbucket-1", Name: "acme-bitbucket"}, publication.Integration)
 	assert.Equal(t, "{{ root().data.repository.full_name }}", publication.Configuration["repository"])
 	assert.Equal(t, "{{ root().data.pull_request.number }}", publication.Configuration["pullNumber"])
-	assert.Equal(t, true, publication.Configuration["enabled"])
+	assert.Equal(t, false, publication.Configuration["enabled"], "new installations keep the report out of the description")
 	assert.Contains(t, canvas.Spec.Edges, yaml.Edge{SourceID: "publish-merge-confidence", TargetID: "complete-merge-confidence", Channel: "default"})
 	assert.Contains(t, canvas.Spec.Edges, yaml.Edge{SourceID: "complete-merge-confidence", TargetID: "broadcast-merge-confidence", Channel: "default"})
 	assert.Equal(t, "filter", findYAMLNode(t, canvas, "complete-merge-confidence").Component)

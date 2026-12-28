@@ -338,7 +338,7 @@ spec:
                  + "\n")
              + "Reviewed commit: " + markdownText(report.reviewedCommit) + "\n\n[View task](<" + markdownLink(report.taskUrl) + ">)" }}
         expectedHeadSha: '{{ $["Assess Merge Confidence"].data.mergeConfidence.reviewedCommit }}'
-        enabled: true
+        enabled: false
         ordered: true
         activationGeneration: 1
       position:
