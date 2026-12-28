@@ -107,7 +107,6 @@ var newTaskPullRequestBitbucketAPI = func(db *gorm.DB, deps IntakeDependencies, 
 func (p TaskPullRequestPublisher) OpenTaskPullRequest(
 	ctx context.Context,
 	deps IntakeDependencies,
-	baseURL string,
 	factory *models.Factory,
 	order *models.FactoryWorkOrder,
 	input TaskPullRequestInput,
@@ -122,9 +121,9 @@ func (p TaskPullRequestPublisher) OpenTaskPullRequest(
 	defer cancel()
 	var remote *taskRemotePullRequest
 	if factory.OnboardingConfigValue().EffectiveVCSProvider() == models.ProviderBitbucket {
-		input, remote, err = openBitbucketTaskPullRequest(hostCtx, db, deps, baseURL, factory, order, input)
+		input, remote, err = openBitbucketTaskPullRequest(hostCtx, db, deps, factory, order, input)
 	} else {
-		input, remote, err = p.openGitHubTaskPullRequest(hostCtx, db, deps, baseURL, factory, order, input)
+		input, remote, err = p.openGitHubTaskPullRequest(hostCtx, db, deps, factory, order, input)
 	}
 	if err != nil {
 		return nil, err
@@ -157,7 +156,6 @@ func (p TaskPullRequestPublisher) openGitHubTaskPullRequest(
 	ctx context.Context,
 	db *gorm.DB,
 	deps IntakeDependencies,
-	baseURL string,
 	factory *models.Factory,
 	order *models.FactoryWorkOrder,
 	input TaskPullRequestInput,
@@ -166,7 +164,7 @@ func (p TaskPullRequestPublisher) openGitHubTaskPullRequest(
 	if err != nil {
 		return input, nil, ErrTaskPullRequestGitHubNotConnected
 	}
-	input, remote, err := openRemoteTaskPullRequest(ctx, db, client, baseURL, factory, order, input)
+	input, remote, err := openRemoteTaskPullRequest(ctx, db, client, factory, order, input)
 	if errors.Is(err, context.DeadlineExceeded) {
 		return input, nil, fmt.Errorf("%w: %w", ErrTaskPullRequestGitHubTimeout, err)
 	}
@@ -182,7 +180,6 @@ func openRemoteTaskPullRequest(
 	ctx context.Context,
 	db *gorm.DB,
 	client TaskPullRequestGitHubAPI,
-	baseURL string,
 	factory *models.Factory,
 	order *models.FactoryWorkOrder,
 	input TaskPullRequestInput,
@@ -204,7 +201,7 @@ func openRemoteTaskPullRequest(
 			return input, nil, err
 		}
 	}
-	body := taskPullRequestBody(baseURL, factory, order, input.Body, models.ProviderGitHub)
+	body := taskPullRequestBody(order, input.Body, models.ProviderGitHub)
 	remote, err := createOrUpdateTaskPullRequest(ctx, client, input, open, body)
 	return input, remote, err
 }
@@ -213,7 +210,6 @@ func openBitbucketTaskPullRequest(
 	ctx context.Context,
 	db *gorm.DB,
 	deps IntakeDependencies,
-	baseURL string,
 	factory *models.Factory,
 	order *models.FactoryWorkOrder,
 	input TaskPullRequestInput,
@@ -232,7 +228,7 @@ func openBitbucketTaskPullRequest(
 	// running after the deadline. Pass the context when the client takes one.
 	done := make(chan result, 1)
 	go func() {
-		input, remote, err := openRemoteBitbucketTaskPullRequest(db, client, baseURL, factory, order, input)
+		input, remote, err := openRemoteBitbucketTaskPullRequest(db, client, factory, order, input)
 		done <- result{input: input, remote: remote, err: err}
 	}()
 	select {
@@ -249,7 +245,6 @@ func openBitbucketTaskPullRequest(
 func openRemoteBitbucketTaskPullRequest(
 	db *gorm.DB,
 	client taskPullRequestBitbucketAPI,
-	baseURL string,
 	factory *models.Factory,
 	order *models.FactoryWorkOrder,
 	input TaskPullRequestInput,
@@ -271,7 +266,7 @@ func openRemoteBitbucketTaskPullRequest(
 		return input, nil, err
 	}
 
-	body := taskPullRequestBody(baseURL, factory, order, input.Body, models.ProviderBitbucket)
+	body := taskPullRequestBody(order, input.Body, models.ProviderBitbucket)
 	var raw map[string]any
 	if len(open) > 0 {
 		existing, err := bitbucketTaskRemotePullRequest(input.Repository, open[0])
@@ -547,26 +542,16 @@ func attachTaskPullRequest(
 	return pullRequest, created, nil
 }
 
-// taskPullRequestBody adds the task link and the SuperPlane footer to the
-// description that the agent wrote. GitHub also gets the closing keyword.
-// Bitbucket does not render HTML, so its footer uses a Markdown rule.
-func taskPullRequestBody(baseURL string, factory *models.Factory, order *models.FactoryWorkOrder, body, provider string) string {
+// taskPullRequestBody returns the description that the agent wrote. It adds no
+// product text, so reviewers see only the work. GitHub also gets the closing
+// keyword of the source issue.
+func taskPullRequestBody(order *models.FactoryWorkOrder, body, provider string) string {
 	sections := []string{}
 	if origin := order.Origin(); origin != nil && origin.Label != "" && provider == models.ProviderGitHub {
 		sections = append(sections, "Closes "+origin.Label)
 	}
-	path := order.URLPath(factory.RouteSegment())
-	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
-	if baseURL != "" && path != "" {
-		sections = append(sections, fmt.Sprintf("[%s](%s%s)", factory.WorkOrderKey(order.Number), baseURL, path))
-	}
 	if body = strings.TrimSpace(body); body != "" {
 		sections = append(sections, body)
 	}
-	rule := "<hr>"
-	if provider == models.ProviderBitbucket {
-		rule = "---"
-	}
-	sections = append(sections, rule, "Created via [SuperPlane](https://superplane.com).")
 	return strings.Join(sections, "\n\n")
 }

@@ -100,20 +100,16 @@ func TestOpenTaskPullRequest(t *testing.T) {
 		return fake, nil
 	}
 	open := func(input TaskPullRequestInput) (*models.FactoryPullRequest, error) {
-		return publisher.OpenTaskPullRequest(context.Background(), IntakeDependencies{}, "http://app.test", factory, order, input)
+		return publisher.OpenTaskPullRequest(context.Background(), IntakeDependencies{}, factory, order, input)
 	}
 
-	t.Run("opens the pull request on the task branch with the task footer", func(t *testing.T) {
+	t.Run("opens the pull request on the task branch with only the agent description", func(t *testing.T) {
 		pullRequest, err := open(TaskPullRequestInput{Repository: "acme/api", Head: "feature", Title: "Change the API", Body: "Why"})
 		require.NoError(t, err)
 
 		require.Len(t, fake.created, 1)
 		assert.Equal(t, "main", fake.created[0].GetBase())
-		body := fake.created[0].GetBody()
-		assert.Contains(t, body, "Closes acme/api#12")
-		assert.Contains(t, body, fmt.Sprintf("[%s](http://app.test%s)", factory.WorkOrderKey(order.Number), order.URLPath(factory.RouteSegment())))
-		assert.Contains(t, body, "Why")
-		assert.Contains(t, body, "Created via [SuperPlane](https://superplane.com).")
+		assert.Equal(t, "Closes acme/api#12\n\nWhy", fake.created[0].GetBody())
 		assert.Equal(t, order.ID, pullRequest.WorkOrderID)
 		assert.Equal(t, "acme/api", pullRequest.Repository)
 		assert.Equal(t, models.FactoryPullRequestStateOpen, pullRequest.State)
@@ -164,7 +160,7 @@ func TestOpenTaskPullRequest(t *testing.T) {
 	t.Run("does not edit the pull request of another task", func(t *testing.T) {
 		other, err := factory.CreateWorkOrder(db, "Other", "", &r.User, nil, nil)
 		require.NoError(t, err)
-		_, err = publisher.OpenTaskPullRequest(context.Background(), IntakeDependencies{}, "http://app.test", factory, other, TaskPullRequestInput{
+		_, err = publisher.OpenTaskPullRequest(context.Background(), IntakeDependencies{}, factory, other, TaskPullRequestInput{
 			Repository: "acme/api", Head: "other-feature", Title: "Other task change",
 		})
 		require.NoError(t, err)
@@ -298,19 +294,16 @@ func TestOpenTaskPullRequestInBitbucket(t *testing.T) {
 	fake := &fakeTaskPullRequestBitbucket{mainBranch: "trunk", open: map[string][]map[string]any{}}
 	installTaskPullRequestBitbucket(t, fake)
 	open := func(input TaskPullRequestInput) (*models.FactoryPullRequest, error) {
-		return NewTaskPullRequestPublisher().OpenTaskPullRequest(context.Background(), IntakeDependencies{}, "http://app.test", factory, order, input)
+		return NewTaskPullRequestPublisher().OpenTaskPullRequest(context.Background(), IntakeDependencies{}, factory, order, input)
 	}
 
-	t.Run("opens the pull request on the task branch with the task footer", func(t *testing.T) {
+	t.Run("opens the pull request on the task branch with only the agent description", func(t *testing.T) {
 		pullRequest, err := open(TaskPullRequestInput{Repository: "acme/api", Head: "feature", Title: "Change the API", Body: "Why"})
 		require.NoError(t, err)
 
 		require.Len(t, fake.created, 1)
 		assert.Equal(t, "main", fake.created[0].Destination)
-		body := fake.created[0].Description
-		assert.NotContains(t, body, "Closes", "Bitbucket does not close GitHub issues")
-		assert.Contains(t, body, fmt.Sprintf("[%s](http://app.test%s)", factory.WorkOrderKey(order.Number), order.URLPath(factory.RouteSegment())))
-		assert.Contains(t, body, "Why\n\n---\n\nCreated via [SuperPlane](https://superplane.com).")
+		assert.Equal(t, "Why", fake.created[0].Description, "Bitbucket does not close GitHub issues")
 		assert.Equal(t, models.FactoryPullRequestProviderBitbucket, pullRequest.Provider)
 		assert.Equal(t, "acme/api", pullRequest.Repository)
 		assert.Equal(t, int64(1), pullRequest.Number)
@@ -355,7 +348,7 @@ func TestOpenTaskPullRequestInBitbucket(t *testing.T) {
 	t.Run("does not update the pull request of another task", func(t *testing.T) {
 		other, err := factory.CreateWorkOrder(db, "Other", "", &r.User, nil, nil)
 		require.NoError(t, err)
-		_, err = NewTaskPullRequestPublisher().OpenTaskPullRequest(context.Background(), IntakeDependencies{}, "http://app.test", factory, other, TaskPullRequestInput{
+		_, err = NewTaskPullRequestPublisher().OpenTaskPullRequest(context.Background(), IntakeDependencies{}, factory, other, TaskPullRequestInput{
 			Repository: "acme/api", Head: "other-feature", Title: "Other task change",
 		})
 		require.NoError(t, err)
@@ -392,7 +385,7 @@ func TestOpenTaskPullRequestInBitbucketByDefault(t *testing.T) {
 	fake := &fakeTaskPullRequestBitbucket{mainBranch: "trunk", open: map[string][]map[string]any{}}
 	installTaskPullRequestBitbucket(t, fake)
 
-	pullRequest, err := NewTaskPullRequestPublisher().OpenTaskPullRequest(context.Background(), IntakeDependencies{}, "http://app.test", factory, order, TaskPullRequestInput{
+	pullRequest, err := NewTaskPullRequestPublisher().OpenTaskPullRequest(context.Background(), IntakeDependencies{}, factory, order, TaskPullRequestInput{
 		Repository: "acme/web", Head: "feature", Title: "Change the web app",
 	})
 

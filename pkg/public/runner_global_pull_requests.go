@@ -60,7 +60,7 @@ func (s *Server) handleRunnerOpenPullRequest(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	pullRequest, err := s.pullRequestPublisher.OpenTaskPullRequest(r.Context(), s.ownerDeps(), s.BaseURL, target.factory, target.order, factoryactions.TaskPullRequestInput{
+	pullRequest, err := s.pullRequestPublisher.OpenTaskPullRequest(r.Context(), s.ownerDeps(), target.factory, target.order, factoryactions.TaskPullRequestInput{
 		Repository: request.Repository,
 		Head:       request.Head,
 		Base:       request.Base,
