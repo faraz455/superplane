@@ -31,6 +31,7 @@ type RunClaudeCodeSpec struct {
 	Environment             []runner.EnvironmentVariable  `mapstructure:"environment"`
 	ExecutionTimeoutSeconds int                           `mapstructure:"executionTimeoutSeconds"` // 0 = runner.DefaultExecutionTimeoutSeconds
 	IncludeVisualEvidence   bool                          `mapstructure:"includeVisualEvidence"`
+	RecoveryAttempts        int                           `mapstructure:"recoveryAttempts"`
 
 	// Legacy fields — migrated into Steps when Steps is empty.
 	Prompt              string `mapstructure:"prompt"`
@@ -119,6 +120,9 @@ func validateRunClaudeCodeSpec(spec RunClaudeCodeSpec) error {
 		if spec.ExecutionTimeoutSeconds < 1 || spec.ExecutionTimeoutSeconds > runner.MaxExecutionTimeoutSecondsRequest {
 			return fmt.Errorf("execution timeout must be between 1 and %d seconds, or 0 to use the default (%d seconds)", runner.MaxExecutionTimeoutSecondsRequest, runner.DefaultExecutionTimeoutSeconds)
 		}
+	}
+	if spec.RecoveryAttempts < 0 || spec.RecoveryAttempts > runner.MaxRecoveryAttempts {
+		return fmt.Errorf("recovery attempts must be between 0 and %d", runner.MaxRecoveryAttempts)
 	}
 	_, err := spec.normalizeThinkingLevel()
 	return err
@@ -216,7 +220,7 @@ func applyPlanningFollowUp(task ClaudeCodeTask, environment []runner.TaskEnviron
 }
 
 func planningFollowUpCommand(spec RunClaudeCodeSpec) runner.TaskCommand {
-	workdir := planningFollowUpWorkingDirectory(spec)
+	workdir := lastPromptWorkingDirectory(spec)
 	model := strings.TrimSpace(spec.Model)
 	thinking := strings.TrimSpace(spec.ThinkingLevel)
 	return runner.TaskCommand{
@@ -232,7 +236,21 @@ func planningFollowUpCommand(spec RunClaudeCodeSpec) runner.TaskCommand {
 	}
 }
 
-func planningFollowUpWorkingDirectory(spec RunClaudeCodeSpec) string {
+// stepRecovery continues the session where its prompts ran, because Claude
+// Code finds a session by its directory.
+func stepRecovery(spec RunClaudeCodeSpec) runner.StepRecovery {
+	return runner.StepRecovery{
+		Attempts: spec.RecoveryAttempts,
+		PromptCommand: func(promptName string) string {
+			return runner.WrapPromptCommandInWorkingDirectory(
+				lastPromptWorkingDirectory(spec),
+				runner.PromptNodeCommand(promptName, strings.TrimSpace(spec.Model), strings.TrimSpace(spec.ThinkingLevel)),
+			)
+		},
+	}
+}
+
+func lastPromptWorkingDirectory(spec RunClaudeCodeSpec) string {
 	for i := len(spec.Steps) - 1; i >= 0; i-- {
 		if runner.NormalizeAgentStepType(spec.Steps[i].Type) == runner.AgentStepPrompt {
 			return runner.EffectiveWorkingDirectory(spec.WorkingDirectory, spec.Steps[i].WorkingDirectory)

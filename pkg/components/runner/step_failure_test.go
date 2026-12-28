@@ -22,7 +22,7 @@ func runRecordedStep(t *testing.T, script, result string, env ...string) (output
 		Name:    "Run the tests",
 		Command: WrapAgentStepCommand(script),
 		Kind:    LiveLogKindBash,
-	}}, []TaskFile{LLMUsageTaskFile(), ActivityStreamTaskFile(), RunnerCredentialFile()})
+	}}, []TaskFile{LLMUsageTaskFile(), ActivityStreamTaskFile(), RunnerCredentialFile()}, StepRecovery{})
 	for _, file := range files {
 		path := filepath.Join(taskDir, file.Path)
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
@@ -79,7 +79,7 @@ func TestRecordStepFailuresKeepsPromptsAndUnwrappedCommands(t *testing.T) {
 		{Name: "Prepare", Command: "set -e\nprepare", Kind: LiveLogKindSetup},
 		{Name: "Prompt", Command: WrapAgentStepCommand("node run.js"), Kind: LiveLogKindPrompt},
 	}
-	recorded, files := RecordStepFailures(commands, nil)
+	recorded, files := RecordStepFailures(commands, nil, StepRecovery{})
 
 	assert.Equal(t, commands, recorded)
 	assert.Equal(t, []TaskFile{StepFailureTaskFile()}, files)

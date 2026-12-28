@@ -364,6 +364,26 @@ func AgentTimeoutField() configuration.Field {
 	}
 }
 
+// MaxRecoveryAttempts limits how much usage one failing task can spend.
+const MaxRecoveryAttempts = 5
+
+func AgentRecoveryAttemptsField() configuration.Field {
+	return configuration.Field{
+		Name:        "recoveryAttempts",
+		Label:       "Recovery attempts",
+		Type:        configuration.FieldTypeNumber,
+		Required:    false,
+		Default:     0,
+		Description: "When a bash step after a prompt fails, the agent gets the error and fixes it, and the step runs again. This is the maximum number of attempts for each step. 0 turns recovery off.",
+		TypeOptions: &configuration.TypeOptions{
+			Number: &configuration.NumberTypeOptions{
+				Min: IntPtr(0),
+				Max: IntPtr(MaxRecoveryAttempts),
+			},
+		},
+	}
+}
+
 func ValidateReservedEnvironmentName(environment []EnvironmentVariable, reserved string) error {
 	for i, variable := range environment {
 		if strings.TrimSpace(variable.Name) == reserved {

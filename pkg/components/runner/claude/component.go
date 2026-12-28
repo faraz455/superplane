@@ -85,6 +85,7 @@ Example:
 - **Anthropic API Key**: SuperPlane secret or Claude integration used as ` + "`ANTHROPIC_API_KEY`" + `.
 - **Model**: Select a model from Workspace Models.
 - **Working directory**: Optional starting directory.
+- **Recovery attempts**: Optional number of times that Claude can fix a failed bash step that runs after a prompt. Claude gets the error in the same session, and then the step runs again. Defaults to **0**.
 - **Execution timeout**: Optional wall-clock limit in seconds (1–86400). Defaults to **3600** (1 hour).
 
 Use **Run SuperPlane Agent** for SuperPlane-hosted credentials.
@@ -127,6 +128,7 @@ func ConfigurationWithSubscription(enabled bool) []configuration.Field {
 		runner.AgentSkipSetupCommandsField(),
 		runner.AgentSkipRepositoryCheckoutField(),
 		runner.AgentTimeoutField(),
+		runner.AgentRecoveryAttemptsField(),
 	}
 }
 
@@ -194,7 +196,7 @@ func (c *RunClaudeCode) Execute(ctx core.ExecutionContext) error {
 	task.Files = runner.AppendPlanningSessionContinuation(ctx, environment, task.Files)
 	environment, task.Files = runner.AttachWorkspaceAgentResources(ctx, environment, task.Files)
 	task.Commands = runner.ApplyFactoryCheckout(task.Files, task.Commands, spec.Steps, runner.SkipRepositoryCheckout(ctx.Configuration))
-	task.Commands, task.Files = runner.RecordStepFailures(task.Commands, task.Files)
+	task.Commands, task.Files = runner.RecordStepFailures(task.Commands, task.Files, stepRecovery(spec))
 	environment, task.Files = runner.AttachFactoryCommitIdentity(ctx, environment, task.Files)
 	params := runner.CreateTaskParams{
 		Reviewer: runner.ReviewerFor(ctx.Configuration, runner.ReviewerRoute{
