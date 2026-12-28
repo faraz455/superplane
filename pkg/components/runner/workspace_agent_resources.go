@@ -756,9 +756,10 @@ echo "Checkout complete: repo/ and context repositories (if any)."
 // caller, and the context clones after this block use paths relative to
 // the checkout root. Pull request checkouts skip this block.
 func workspaceCheckoutCommitSetup() string {
+	identity := FactoryCommitIdentity()
 	return `if [ "${` + WorkspaceCheckoutCommitSetupEnv + `:-0}" = "1" ]; then
-git config --global user.email "` + FactoryAgentEmail + `"
-git config --global user.name "` + FactoryAgentName + `"
+git config --global user.email "` + identity.Email + `"
+git config --global user.name "` + identity.Name + `"
 _sp_cwd="$(pwd)"
 cd repo || exit 1
 if [ -z "${branch}" ]; then

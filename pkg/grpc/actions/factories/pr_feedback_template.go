@@ -706,13 +706,14 @@ func prFeedbackRunnerSteps() []any {
 }
 
 func prFeedbackCommitIdentitySteps() []any {
+	identity := runner.FactoryCommitIdentity()
 	return []any{
 		map[string]any{
 			"name": "Set Up Git User",
 			"type": "bash",
 			"command": strings.Join([]string{
-				"git config --global user.email \"" + runner.FactoryAgentEmail + "\"",
-				"git config --global user.name \"" + runner.FactoryAgentName + "\"",
+				"git config --global user.email \"" + identity.Email + "\"",
+				"git config --global user.name \"" + identity.Name + "\"",
 			}, "\n"),
 		},
 		map[string]any{

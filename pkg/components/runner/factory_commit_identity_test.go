@@ -181,6 +181,62 @@ func TestFactoryRepoCommitSetupSignsAbsoluteGitAndRejectsUnsignedPush(t *testing
 		strings.TrimSpace(runGit(t, remote, git, env, "rev-parse", "refs/heads/main")))
 }
 
+func TestFactoryRepoCommitSetupUsesConfiguredAuthor(t *testing.T) {
+	t.Setenv(runner.EnvCommitAuthorName, "Ada Lovelace")
+	t.Setenv(runner.EnvCommitAuthorEmail, "Ada@example.com")
+	repo := filepath.Join(t.TempDir(), "repo")
+	env := append(withoutGitIdentity(os.Environ()), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null",
+		"COAUTHORS=Co-authored-by: Ada <ada@example.com>\nCo-authored-by: Grace <grace@example.com>")
+	initRepository(t, repo, env, "")
+	runFactoryRepoCommitSetup(t, repo, env)
+
+	runGit(t, repo, "git", env, "commit", "--allow-empty", "-m", "Change the API")
+
+	assert.Equal(t, "Ada Lovelace <ada@example.com>", gitShow(t, repo, env, "%an <%ae>"))
+	assert.Equal(t, "Ada Lovelace <ada@example.com>", gitShow(t, repo, env, "%cn <%ce>"))
+	assert.Equal(t, "Co-authored-by: Grace <grace@example.com>\nSigned-off-by: Ada Lovelace <ada@example.com>\n",
+		gitTrailers(t, repo, env), "the author is not also a co-author")
+	assert.NotContains(t, gitShow(t, repo, env, "%B"), "SuperPlane")
+}
+
+func TestFactoryGitWrapperUsesConfiguredAuthor(t *testing.T) {
+	t.Setenv(runner.EnvCommitAuthorName, "Ada Lovelace")
+	t.Setenv(runner.EnvCommitAuthorEmail, "ada@example.com")
+	taskDir := t.TempDir()
+	repo := filepath.Join(taskDir, "repo")
+	wrapper := installFactoryGitWrapper(t, taskDir)
+	env := factoryGitCommandEnv(taskDir)
+	initRepository(t, repo, env, "")
+
+	runGit(t, repo, wrapper, env, "commit", "--allow-empty", "-m", "Change the API")
+
+	assert.Equal(t, "Ada Lovelace <ada@example.com>", gitShow(t, repo, env, "%an <%ae>"))
+	assert.Equal(t, "Ada Lovelace <ada@example.com>", gitShow(t, repo, env, "%cn <%ce>"))
+	assert.NotContains(t, gitShow(t, repo, env, "%B"), "SuperPlane")
+}
+
+func TestFactoryCommitIdentityAcceptsQuotedName(t *testing.T) {
+	t.Setenv(runner.EnvCommitAuthorName, `"Ada Lovelace"`)
+	t.Setenv(runner.EnvCommitAuthorEmail, "ada@example.com")
+
+	assert.Equal(t, runner.CommitIdentity{Name: "Ada Lovelace", Email: "ada@example.com"}, runner.FactoryCommitIdentity())
+}
+
+func TestFactoryCommitIdentityRejectsUnsafeValues(t *testing.T) {
+	for _, author := range [][2]string{
+		{"", "ada@example.com"},
+		{"Ada", ""},
+		{"Ada", "not an address"},
+		{"$(id)", "ada@example.com"},
+		{"Ada\"; id; \"", "ada@example.com"},
+	} {
+		t.Setenv(runner.EnvCommitAuthorName, author[0])
+		t.Setenv(runner.EnvCommitAuthorEmail, author[1])
+
+		assert.Equal(t, runner.FactoryAgentEmail, runner.FactoryCommitIdentity().Email, author)
+	}
+}
+
 func TestFactoryRepoCommitSetupPushesMergedUpstreamHistory(t *testing.T) {
 	taskDir := t.TempDir()
 	repo := filepath.Join(taskDir, "repo")

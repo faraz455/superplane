@@ -2,9 +2,12 @@ package runner
 
 import (
 	"context"
+	"os"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
+	log "github.com/sirupsen/logrus"
 	"github.com/superplanehq/superplane/pkg/core"
 	"github.com/superplanehq/superplane/pkg/database"
 	"github.com/superplanehq/superplane/pkg/models"
@@ -13,6 +16,11 @@ import (
 const (
 	FactoryAgentName  = "SuperPlane Agent"
 	FactoryAgentEmail = "superplaneagent@superplane.com"
+
+	// EnvCommitAuthorName and EnvCommitAuthorEmail replace the SuperPlane
+	// Agent identity on factory commits. Set both values.
+	EnvCommitAuthorName  = "SUPERPLANE_COMMIT_AUTHOR_NAME"
+	EnvCommitAuthorEmail = "SUPERPLANE_COMMIT_AUTHOR_EMAIL"
 
 	EnvGitAuthorName     = "GIT_AUTHOR_NAME"
 	EnvGitAuthorEmail    = "GIT_AUTHOR_EMAIL"
@@ -31,8 +39,35 @@ const (
 		" If a hook fails, fix the cause or report the blocker."
 )
 
-// AttachFactoryCommitIdentity forces SuperPlane Agent
-// <superplaneagent@superplane.com> on factory-owned agent tasks.
+// CommitIdentity is the Git author and committer of factory commits.
+type CommitIdentity struct {
+	Name  string
+	Email string
+}
+
+// FactoryCommitIdentity returns the author of factory commits. It is the
+// SuperPlane Agent unless the installation configures another author. The
+// values go into shell scripts, so unsafe characters are rejected.
+func FactoryCommitIdentity() CommitIdentity {
+	// Make keeps the quotes of a quoted .env value, so accept one pair.
+	name := strings.TrimSpace(os.Getenv(EnvCommitAuthorName))
+	if unquoted, err := strconv.Unquote(name); err == nil {
+		name = strings.TrimSpace(unquoted)
+	}
+	email := strings.ToLower(strings.TrimSpace(os.Getenv(EnvCommitAuthorEmail)))
+	agent := CommitIdentity{Name: FactoryAgentName, Email: FactoryAgentEmail}
+	if name == "" && email == "" {
+		return agent
+	}
+	if name == "" || !strings.Contains(email, "@") || strings.ContainsAny(name+email, "\"'`$\\<>\r\n") {
+		log.Warnf("Ignoring %s and %s: set a plain name and an email address", EnvCommitAuthorName, EnvCommitAuthorEmail)
+		return agent
+	}
+	return CommitIdentity{Name: name, Email: email}
+}
+
+// AttachFactoryCommitIdentity forces FactoryCommitIdentity on factory-owned
+// agent tasks.
 // A canvas that is not a factory app is left unchanged.
 func AttachFactoryCommitIdentity(
 	ctx core.ExecutionContext,
@@ -43,10 +78,11 @@ func AttachFactoryCommitIdentity(
 		return environment, files
 	}
 
-	environment = upsertEnvironment(environment, EnvGitAuthorName, FactoryAgentName)
-	environment = upsertEnvironment(environment, EnvGitAuthorEmail, FactoryAgentEmail)
-	environment = upsertEnvironment(environment, EnvGitCommitterName, FactoryAgentName)
-	environment = upsertEnvironment(environment, EnvGitCommitterEmail, FactoryAgentEmail)
+	identity := FactoryCommitIdentity()
+	environment = upsertEnvironment(environment, EnvGitAuthorName, identity.Name)
+	environment = upsertEnvironment(environment, EnvGitAuthorEmail, identity.Email)
+	environment = upsertEnvironment(environment, EnvGitCommitterName, identity.Name)
+	environment = upsertEnvironment(environment, EnvGitCommitterEmail, identity.Email)
 	files = upsertTaskFile(files, TaskFile{
 		Path:    FactoryGitWrapperPath,
 		Content: FactoryGitWrapperScript(),
@@ -124,14 +160,15 @@ var factoryRepoHookNames = []string{
 // Husky, .githooks, and similar setups keep running. Running the setup
 // again keeps the first recorded repository hooks directory.
 func FactoryRepoCommitSetup() string {
+	identity := FactoryCommitIdentity()
 	return strings.Join([]string{
 		`set -e`,
-		`git config user.email "` + FactoryAgentEmail + `"`,
-		`git config user.name "` + FactoryAgentName + `"`,
-		`export GIT_AUTHOR_NAME="` + FactoryAgentName + `"`,
-		`export GIT_AUTHOR_EMAIL="` + FactoryAgentEmail + `"`,
-		`export GIT_COMMITTER_NAME="` + FactoryAgentName + `"`,
-		`export GIT_COMMITTER_EMAIL="` + FactoryAgentEmail + `"`,
+		`git config user.email "` + identity.Email + `"`,
+		`git config user.name "` + identity.Name + `"`,
+		`export GIT_AUTHOR_NAME="` + identity.Name + `"`,
+		`export GIT_AUTHOR_EMAIL="` + identity.Email + `"`,
+		`export GIT_COMMITTER_NAME="` + identity.Name + `"`,
+		`export GIT_COMMITTER_EMAIL="` + identity.Email + `"`,
 		`_sp_hooks_dir="$(git rev-parse --path-format=absolute --git-common-dir)/superplane-hooks"`,
 		`_sp_original_file="${_sp_hooks_dir}/original-hooks-path"`,
 		`_sp_original_hooks="$(git rev-parse --path-format=absolute --git-path hooks)"`,
@@ -211,6 +248,7 @@ exit 0
 // imported history, for example a merge of the base branch, and are not
 // checked. The DCO check on the pull request still covers them.
 func FactoryPrePushHook() string {
+	identity := FactoryCommitIdentity()
 	return `#!/bin/sh
 set -eu
 
@@ -220,8 +258,8 @@ if [ ! -f "$base_file" ]; then
   exit 1
 fi
 base=$(cat "$base_file")
-agent_email='superplaneagent@superplane.com'
-signoff="Signed-off-by: SuperPlane Agent <${agent_email}>"
+agent_email='` + identity.Email + `'
+signoff="Signed-off-by: ` + identity.Name + ` <${agent_email}>"
 while read -r local_ref local_sha remote_ref remote_sha; do
   case "$local_sha" in
     0000000000000000000000000000000000000000) continue ;;
@@ -253,12 +291,13 @@ done
 // line in the body stays. Human sign-offs, human co-authors, and the agent
 // co-author stay.
 func FactoryPrepareCommitMessageHook() string {
+	identity := FactoryCommitIdentity()
 	return `#!/bin/sh
 set -u
 
 msg_file="${1:?}"
-agent_email='superplaneagent@superplane.com'
-signoff="Signed-off-by: SuperPlane Agent <${agent_email}>"
+agent_email='` + identity.Email + `'
+signoff="Signed-off-by: ` + identity.Name + ` <${agent_email}>"
 tmp="${msg_file}.sp-identity"
 coauthors_file="${msg_file}.sp-coauthors"
 kept_file="${msg_file}.sp-kept"
@@ -400,7 +439,8 @@ mv "$tmp" "$msg_file"
 printf '%s\n' "${COAUTHORS:-}" > "$coauthors_file"
 while IFS= read -r trailer || [ -n "$trailer" ]; do
   [ -n "$trailer" ] || continue
-  if is_other_agent_email "$(email_of "$trailer")"; then
+  coauthor_email=$(email_of "$trailer")
+  if is_other_agent_email "$coauthor_email" || [ "$coauthor_email" = "$agent_email" ]; then
     continue
   fi
   git interpret-trailers --in-place --if-exists addIfDifferent --trailer "$trailer" "$msg_file" || exit 1
@@ -417,6 +457,7 @@ exit 0
 // merge keep the caller's hook directory and replace only prepare-commit-msg.
 // A disabled hooks path skips repository hooks. The identity hook still runs.
 func FactoryGitWrapperScript() string {
+	identity := FactoryCommitIdentity()
 	return `#!/bin/bash
 set -euo pipefail
 
@@ -553,10 +594,10 @@ if [[ -z "$real_git" ]]; then
   exit 127
 fi
 
-export GIT_AUTHOR_NAME="SuperPlane Agent"
-export GIT_AUTHOR_EMAIL="superplaneagent@superplane.com"
-export GIT_COMMITTER_NAME="SuperPlane Agent"
-export GIT_COMMITTER_EMAIL="superplaneagent@superplane.com"
+export GIT_AUTHOR_NAME="` + identity.Name + `"
+export GIT_AUTHOR_EMAIL="` + identity.Email + `"
+export GIT_COMMITTER_NAME="` + identity.Name + `"
+export GIT_COMMITTER_EMAIL="` + identity.Email + `"
 
 args=("$@")
 global=()
