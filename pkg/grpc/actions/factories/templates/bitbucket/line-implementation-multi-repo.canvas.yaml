@@ -56,6 +56,14 @@ spec:
         machineType: e1-large-amd64
         model: claude-opus-5-5
         steps:
+          - name: Check repository access
+            type: bash
+            workingDirectory: repo
+            command: |-
+              # Stop before the agent works when it cannot publish the work.
+              # Neither check changes the repository.
+              GIT_TERMINAL_PROMPT=0 git push --dry-run --no-verify --quiet origin HEAD:refs/heads/access-check || exit 1
+              superplane task pr check || exit 1
           - name: Implementation
             type: prompt
             workingDirectory: repo

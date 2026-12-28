@@ -14,6 +14,7 @@ const tools = JSON.parse(process.env.TEST_TOOLS);
 global.fetch = async (url, { headers, method, body }) => {
   assert.equal(headers.Authorization, "Bearer test-token");
   if (url === "http://127.0.0.1:1/api/v1/runner/tools") return Response.json({ tools });
+  if (url === "http://127.0.0.1:1/api/v1/runner/task/pull-requests/access") return Response.json({ allowed: true });
   assert.equal(url, "http://127.0.0.1:1/api/v1/runner/task/pull-requests");
   if (method === "POST") {
     fs.writeFileSync(published, body);

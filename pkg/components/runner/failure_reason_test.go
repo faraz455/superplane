@@ -33,6 +33,7 @@ func TestTaskFailureReason(t *testing.T) {
 	}{
 		{"token without pull request access", step("GitHub refused: Resource not accessible by personal access token"), failureAccess, "Pull requests: Read and write"},
 		{"git push without access", step("remote: Permission to acme/api.git denied to user."), failureAccess, "Contents: Read and write"},
+		{"no credential for git", step("fatal: could not read Username for 'https://github.com': terminal prompts disabled"), failureAccess, "GitHub token"},
 		{"expired token", step("Bad credentials"), failureAccess, "GitHub token"},
 		{"network", step("fatal: unable to access: Could not resolve host: github.com"), failureTemporary, "Retry the run"},
 		{"tests that mention a server error", step("expected 200, got 503\nTestTimeout failed"), failureStep, "agent logs"},

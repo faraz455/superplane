@@ -70,7 +70,7 @@ func joinSentences(summary, detail, advice string) string {
 }
 
 var (
-	accessFailurePattern = regexp.MustCompile(`(?i)resource not accessible by|bad credentials|could not authenticate to the remote|authentication failed for|permission to \S+ denied|returned error: 40[13]\b|github does not allow`)
+	accessFailurePattern = regexp.MustCompile(`(?i)resource not accessible by|bad credentials|could not authenticate to the remote|authentication failed for|permission to \S+ denied|returned error: 40[13]\b|github does not allow|could not read (username|password)|terminal prompts disabled`)
 
 	usageLimitPattern = regexp.MustCompile(`(?i)(usage|session|weekly|5-hour|five-hour|opus|sonnet) limit|hit your [^.\n]*limit`)
 	signInPattern     = regexp.MustCompile(`(?i)oauth token (has )?(expired|been revoked|revoked)|authentication_error|invalid (api key|oauth token|bearer token)|please run /login|not logged in`)
