@@ -1,12 +1,16 @@
 package runner
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"time"
 
+	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/superplanehq/superplane/pkg/core"
+	"github.com/superplanehq/superplane/pkg/database"
+	"github.com/superplanehq/superplane/pkg/models"
 )
 
 const (
@@ -14,6 +18,7 @@ const (
 
 	recoveryAttemptsKey        = "recoveryAttempts"
 	executionKVRetries         = "task_retries"
+	executionKVPlanningRun     = "planning_run"
 	retryStatusNoteKey         = "agent-retry"
 	usageLimitRetryMargin      = time.Minute
 	maxUsageLimitRetryInterval = 6 * time.Hour
@@ -38,6 +43,10 @@ func scheduleTaskRetry(ctx core.ActionHookContext, task *core.RunnerTask, finish
 		return false, nil
 	}
 
+	if planningAgentWaitsForUser(ctx.ExecutionState) {
+		return false, nil
+	}
+
 	retries++
 	if err := ctx.ExecutionState.SetKV(executionKVRetries, strconv.Itoa(retries)); err != nil {
 		return false, fmt.Errorf("store task retries: %w", err)
@@ -51,6 +60,21 @@ func scheduleTaskRetry(ctx core.ActionHookContext, task *core.RunnerTask, finish
 	}
 	showRetryNote(ctx, reason, time.Now().Add(interval))
 	return true, nil
+}
+
+// planningAgentWaitsForUser is true when the planning agent already finished
+// its turn. The next message of the user starts a new agent, so a retry would
+// only repeat the turn.
+func planningAgentWaitsForUser(state core.ExecutionStateContext) bool {
+	if !isAnalysisSessionExecution(state) {
+		return false
+	}
+	runID, err := uuid.Parse(executionKV(state, executionKVPlanningRun))
+	if err != nil {
+		return true
+	}
+	session, err := models.FindPlanningSessionByRun(database.DB(context.Background()), runID)
+	return err != nil || session.State == models.PlanningSessionStateEnded || session.WaitState == models.PlanningWaitPending
 }
 
 // retryInterval is false for problems that a new attempt cannot solve.

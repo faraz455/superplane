@@ -52,6 +52,9 @@ func recordAttemptFailure(ctx core.ActionHookContext, task *core.RunnerTask, fin
 	if configuredRecoveryAttempts(ctx.Configuration) == 0 || ctx.ExecutionState.IsFinished() || ctx.ExecutionState.IsCancelling() {
 		return nil
 	}
+	if isAnalysisSessionExecution(ctx.ExecutionState) {
+		return nil
+	}
 	message := ""
 	if !taskSucceeded(task) {
 		if reason := taskFailureReason(task, finishedEventType, ctx.Configuration); reason != nil {

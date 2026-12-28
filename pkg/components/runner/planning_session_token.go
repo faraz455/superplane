@@ -111,6 +111,9 @@ func AttachPlanningSessionEnv(ctx core.ExecutionContext, environment []TaskEnvir
 		return environment
 	}
 	markAnalysisSession(ctx.ExecutionState)
+	if ctx.ExecutionState != nil {
+		_ = ctx.ExecutionState.SetKV(executionKVPlanningRun, ctx.RunID.String())
+	}
 
 	baseURL := RunnerSuperplaneBaseURL(ctx.BaseURL)
 	if baseURL == "" {

@@ -67,6 +67,22 @@ func (s *FactoryPlanningSession) RestoreWait(tx *gorm.DB, result PlanningWaitRes
 	})
 }
 
+// PrepareAgentRetry gives the conversation to a new agent process of the same
+// run. That process reads all messages at its start, so none is delivered
+// again.
+func (s *FactoryPlanningSession) PrepareAgentRetry(tx *gorm.DB) error {
+	return s.withLockedSession(tx, func(inner *gorm.DB) error {
+		if err := s.guardOpen(); err != nil {
+			return err
+		}
+		if err := s.MarkUserMessagesDelivered(inner); err != nil {
+			return err
+		}
+		s.clearWait()
+		return s.saveWait(inner)
+	})
+}
+
 func PlanningRefineNote(key, title string) string {
 	return "Refine " + strings.TrimSpace(key) + ": " + strings.TrimSpace(title) + "."
 }

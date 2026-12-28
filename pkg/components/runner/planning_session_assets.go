@@ -168,6 +168,11 @@ func PlanningSessionContinuationFile(ctx core.ExecutionContext) *TaskFile {
 	if err != nil || !session.IsAnalysisSession() {
 		return nil
 	}
+	if executionKV(ctx.ExecutionState, executionKVRetries) != "" {
+		if err := session.PrepareAgentRetry(db); err != nil && ctx.Logger != nil {
+			ctx.Logger.WithError(err).Warn("runner: could not prepare the planning session for the retry")
+		}
+	}
 	text, err := models.AnalysisContinuationText(db, session)
 	if err != nil || strings.TrimSpace(text) == "" {
 		return nil
