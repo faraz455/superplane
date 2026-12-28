@@ -54,7 +54,7 @@ const (
 	intakeAddRunErrorNodeID    = "add-run-error"
 	intakeAddRunErrorNodeName  = "Record Analysis Failure"
 	intakeAddRunErrorComponent = "addRunError"
-	intakeAddRunErrorMessage   = "The analysis agent failed. Open the agent logs to find the cause."
+	intakeAddRunErrorMessage   = `{{ previous().data.error ?? "The analysis agent failed. Open the agent logs to find the cause." }}`
 
 	intakeAnalysisTimeoutSeconds = 1800
 

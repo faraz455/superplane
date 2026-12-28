@@ -144,7 +144,7 @@ spec:
       type: TYPE_ACTION
       component: addRunError
       configuration:
-        message: The implementation agent failed. Open the agent logs to find the cause.
+        message: '{{ previous().data.error ?? "The implementation agent failed. Open the agent logs to find the cause." }}'
       position:
         x: 1770
         "y": 648
