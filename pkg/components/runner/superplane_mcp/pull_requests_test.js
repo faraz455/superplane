@@ -157,6 +157,23 @@ function featureCommit(checkout, env) {
   fs.writeFileSync(path.join(checkout, "change.txt"), "change\n");
 }
 
+test("open_pull_request saves the last error until an attempt succeeds", async () => {
+  const { root, env, checkout } = workspace("repo", { BASE: "main" });
+  const lastError = () => fs.readFileSync(path.join(root, "pull_request_error"), "utf8");
+  run(checkout, ["checkout", "-b", "feature"], env);
+  fs.writeFileSync(path.join(checkout, "change.txt"), "change\n");
+  const refused = Object.assign(new Error("GitHub rejected the pull request: Resource not accessible"), { status: 403 });
+
+  await assert.rejects(
+    call("open_pull_request", { title: "Change" }, { env, request: async () => { throw refused; } }),
+    /Resource not accessible A retry will not help/,
+  );
+  assert.match(lastError(), /^GitHub rejected the pull request: Resource not accessible/);
+
+  await call("open_pull_request", { title: "Change" }, recordingClient(env));
+  assert.equal(lastError(), "");
+});
+
 test("open_pull_request fails at once when git has no credential for the remote", async (t) => {
   const { env, checkout } = workspace("repo", { BASE: "main" });
   featureCommit(checkout, env);

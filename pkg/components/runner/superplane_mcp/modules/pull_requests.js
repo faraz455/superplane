@@ -163,11 +163,36 @@ async function commitLeftovers(directory, env, timeouts) {
   await gitOutput(directory, ["commit", "-s", "-m", LEFTOVER_COMMIT_MESSAGE], env, timeouts.local);
 }
 
+const LAST_ERROR_FILE = "pull_request_error";
+
+// saveLastError keeps why the last attempt failed. A later step of the task
+// shows it when the task has no pull request.
+function saveLastError(env, message) {
+  const taskDir = String(env.SUPERPLANE_TASK_DIR || "").trim();
+  if (!taskDir) return;
+  try {
+    fs.writeFileSync(path.join(taskDir, LAST_ERROR_FILE), message ? `${message}\n` : "");
+  } catch (_error) {
+    // The agent still gets the error from the tool.
+  }
+}
+
 /**
  * openPullRequest pushes the current branch of one workspace repository and
  * asks SuperPlane to open or update its pull request on this task.
  */
 async function openPullRequest(input, client, timeouts = DEFAULT_TIMEOUTS) {
+  try {
+    const pullRequest = await publishPullRequest(input, client, timeouts);
+    saveLastError(client.env, "");
+    return pullRequest;
+  } catch (error) {
+    saveLastError(client.env, error.message);
+    throw error;
+  }
+}
+
+async function publishPullRequest(input, client, timeouts) {
   const env = client.env;
   const title = text(input, "title");
   if (!title) throw new Error("title is required");

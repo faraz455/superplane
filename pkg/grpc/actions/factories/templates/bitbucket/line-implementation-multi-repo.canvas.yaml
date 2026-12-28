@@ -127,9 +127,11 @@ spec:
               set -euo pipefail
 
               # The agent opens the pull requests. Fail when the task has none.
-              count="$(superplane task pr list | jq '.pull_requests | length')"
+              count="$(superplane task pr list | jq '.pull_requests | length')" || exit 1
               if [ "$count" -eq 0 ]; then
                 echo "The agent did not open a pull request. Call open_pull_request for each changed repository." >&2
+                # The tool saves why the last attempt failed.
+                cat "$SUPERPLANE_TASK_DIR/pull_request_error" >&2 2>/dev/null
                 exit 1
               fi
               echo "The task has $count pull request(s)."

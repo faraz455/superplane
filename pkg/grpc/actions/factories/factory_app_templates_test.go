@@ -171,6 +171,7 @@ func TestMaterializeMultiRepoImplementationTemplate(t *testing.T) {
 	assert.Contains(t, implementationPrompt, "Do not add GitHub closing keywords")
 	checkCommand, _ := implementationStep(t, agent, "Check pull requests")["command"].(string)
 	assert.Contains(t, checkCommand, "superplane task pr list")
+	assert.Contains(t, checkCommand, "$SUPERPLANE_TASK_DIR/pull_request_error")
 	assert.NotContains(t, result.canvasYAML, "git push")
 	for _, component := range []string{"github.findPullRequest", "github.createPullRequest", "github.updatePullRequest", "addPullRequest", "addWorkOrderArtifact"} {
 		assert.NotContains(t, result.canvasYAML, component)
