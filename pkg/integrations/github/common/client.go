@@ -932,6 +932,22 @@ func NewTokenGitHubClient(httpCtx core.HTTPContext, token string, host Host) (*g
 	}), host)
 }
 
+// WithUserToken returns a client for the same owner and host that acts as the
+// user who owns the token. GitHub shows that user as the author of the changes.
+func (c *Client) WithUserToken(httpCtx core.HTTPContext, token string) (*Client, error) {
+	underlying, err := NewTokenGitHubClient(httpCtx, token, c.Host())
+	if err != nil {
+		return nil, fmt.Errorf("configure the GitHub user client: %w", err)
+	}
+	return &Client{
+		authMethod: AuthMethodPAT,
+		ownerType:  c.ownerType,
+		owner:      c.owner,
+		host:       c.host,
+		underlying: underlying,
+	}, nil
+}
+
 func newPATClient(owner string, ownerType string, httpCtx core.HTTPContext, secrets core.IntegrationSecretStorageReader, host Host) (*Client, error) {
 	pat, err := secrets.Get(SecretPAT)
 	if err != nil {

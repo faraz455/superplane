@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +28,10 @@ var (
 	ErrTaskPullRequestGitHubTimeout         = errors.New("GitHub did not answer in time")
 	ErrTaskPullRequestBitbucketTimeout      = errors.New("Bitbucket did not answer in time")
 )
+
+// taskPullRequestTokenEnv names the personal access token of the user who
+// opens the GitHub pull requests of tasks.
+const taskPullRequestTokenEnv = "SUPERPLANE_GITHUB_PULL_REQUEST_TOKEN"
 
 // taskPullRequestHostTimeout bounds the Git host calls of one open request,
 // so the runner tool call returns before the agent stops waiting for it.
@@ -80,9 +85,23 @@ type TaskPullRequestPublisher struct {
 }
 
 func NewTaskPullRequestPublisher() TaskPullRequestPublisher {
-	return TaskPullRequestPublisher{GitHub: func(db *gorm.DB, deps IntakeDependencies, factory *models.Factory) (TaskPullRequestGitHubAPI, error) {
-		return githubIntegrationClient(db, deps, factory)
-	}}
+	return TaskPullRequestPublisher{GitHub: taskPullRequestGitHubClient}
+}
+
+// taskPullRequestGitHubClient opens pull requests as the user who owns
+// SUPERPLANE_GITHUB_PULL_REQUEST_TOKEN. Without the token, the GitHub App
+// opens them and GitHub shows its bot as the author. A token that GitHub
+// rejects fails the request. It does not fall back to the bot.
+func taskPullRequestGitHubClient(db *gorm.DB, deps IntakeDependencies, factory *models.Factory) (TaskPullRequestGitHubAPI, error) {
+	client, err := githubIntegrationClient(db, deps, factory)
+	if err != nil {
+		return nil, err
+	}
+	token := strings.TrimSpace(os.Getenv(taskPullRequestTokenEnv))
+	if token == "" {
+		return client, nil
+	}
+	return client.WithUserToken(deps.Registry.HTTPContextInTransaction(db), token)
 }
 
 type taskPullRequestBitbucketAPI interface {
