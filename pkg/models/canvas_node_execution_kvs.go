@@ -61,6 +61,20 @@ func FindLatestNodeExecutionKVValueInTransaction(tx *gorm.DB, executionID uuid.U
 	return rec.Value, nil
 }
 
+// ListWorkOrderExecutionKVs returns the values with one of the keys that the
+// line runs of a work order stored, newest first.
+func ListWorkOrderExecutionKVs(tx *gorm.DB, workOrderID uuid.UUID, keys []string) ([]CanvasNodeExecutionKV, error) {
+	runs := tx.Model(&FactoryWorkOrderExecution{}).Select("run_id").
+		Where("work_order_id = ? AND run_id IS NOT NULL", workOrderID)
+	executions := tx.Model(&CanvasNodeExecution{}).Select("id").Where("run_id IN (?)", runs)
+	var values []CanvasNodeExecutionKV
+	err := tx.
+		Where("execution_id IN (?) AND key IN ?", executions, keys).
+		Order("created_at DESC, id DESC").
+		Find(&values).Error
+	return values, err
+}
+
 // FirstNodeExecutionByKVInTransaction resolves the execution a key/value
 // pair points at, e.g. an external correlation ID stored by a component.
 // Values are expected to identify exactly one execution within a node.

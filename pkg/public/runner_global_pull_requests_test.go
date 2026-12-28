@@ -234,6 +234,10 @@ func TestRunnerTaskPullRequests(t *testing.T) {
 		`{"repository":"acme/api","head":"feature","base":"main","title":"Change"}`)
 	assert.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
 	assert.Contains(t, rec.Body.String(), "GitHub integration is not connected")
+	pushed, err := models.ListWorkOrderExecutionKVs(db, order.ID, []string{"pushed_branch"})
+	require.NoError(t, err)
+	require.Len(t, pushed, 1, "a valid branch is stored also when the pull request fails")
+	assert.JSONEq(t, `{"repository":"acme/api","branch":"feature"}`, pushed[0].Value)
 
 	rec = runnerRequest(t, server, http.MethodGet, token, "/api/v1/runner/task/pull-requests/access", "")
 	assert.Equal(t, http.StatusOK, rec.Code, "a task without a repository has nothing to check")

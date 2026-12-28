@@ -60,6 +60,9 @@ func pollTask(ctx core.ActionHookContext, finishedEventType string) error {
 		if err := saveCursorResult(ctx.Metadata, task, finishedEventType); err != nil {
 			return err
 		}
+		if err := recordAttemptFailure(ctx, task, finishedEventType); err != nil {
+			return fmt.Errorf("store the attempt failure: %w", err)
+		}
 		if scheduled, err := scheduleTaskRetry(ctx, task, finishedEventType); err != nil {
 			return err
 		} else if scheduled {

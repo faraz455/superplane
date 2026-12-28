@@ -69,6 +69,12 @@ func (s *Server) handleRunnerOpenPullRequest(w http.ResponseWriter, r *http.Requ
 		Draft:      request.Draft,
 		Run:        &factoryevents.RunRef{ID: target.canvasRunID},
 	})
+	if err == nil || !invalidPullRequestInput(err) {
+		// The branch is on the Git host, also when the pull request failed.
+		if err := runneraction.RecordPushedBranch(database.DB(context.WithoutCancel(r.Context())), scope, request.Repository, request.Head); err != nil {
+			log.WithError(err).Warn("runner pull request: could not store the pushed branch")
+		}
+	}
 	if err != nil {
 		writeRunnerPullRequestError(w, err)
 		return
@@ -294,6 +300,13 @@ func writeRunnerPullRequestError(w http.ResponseWriter, err error) {
 		log.WithError(err).Error("runner pull request request failed")
 		http.Error(w, "Pull request request failed", http.StatusInternalServerError)
 	}
+}
+
+func invalidPullRequestInput(err error) bool {
+	var inputErr *factoryactions.TaskPullRequestInputError
+	return errors.As(err, &inputErr) ||
+		errors.Is(err, models.ErrFactoryPullRequestRepositoryNotInWorkspace) ||
+		errors.Is(err, factoryactions.ErrTaskPullRequestProviderUnsupported)
 }
 
 // githubRejectionStatus tells the agent whether a retry can help. A missing
