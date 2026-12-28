@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { SuperPlaneError } = require("../errors");
 
-const LEFTOVER_COMMIT_MESSAGE = "fix: implement task via SuperPlane";
+const LEFTOVER_COMMIT_MESSAGE = "chore: include remaining changes";
 const MAX_TITLE_LENGTH = 256;
 const NO_RETRY = "A retry will not help. Report this failure to the user.";
 const AUTHENTICATION_FAILURE =
