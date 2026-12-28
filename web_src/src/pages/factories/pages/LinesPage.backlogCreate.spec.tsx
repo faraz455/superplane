@@ -41,6 +41,7 @@ import {
   DRAFT_WORK_ORDER,
   GITHUB_ISSUES_INTAKE,
   GITHUB_ISSUES_INTAKE_ID,
+  PRIMARY_FACTORY_ID,
   PRIMARY_FACTORY_ROUTE_SEGMENT,
   REFUND_FACTORY,
 } from "../__fixtures__/factoryPageResponses";
@@ -239,6 +240,22 @@ describe("LinesPage backlog create", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("offers all tasks when the remembered scope hides every task", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(`sp:work-orders:scope:${PRIMARY_FACTORY_ID}`, "unassigned");
+    useFactoryWorkOrders.mockReturnValue({
+      data: [{ ...DRAFT_WORK_ORDER, assignees: [{ id: "user-1", name: "Ada" }] }],
+    });
+    renderLinesBoard();
+    const cardId = `work-order-card-${DRAFT_WORK_ORDER.id}`;
+    expect(screen.queryByTestId(cardId)).not.toBeInTheDocument();
+
+    await user.click(within(screen.getByTestId("board-no-match-notice")).getByRole("button"));
+
+    expect(screen.getByTestId(cardId)).toBeInTheDocument();
+    expect(screen.queryByTestId("board-no-match-notice")).not.toBeInTheDocument();
   });
 
   it("keeps a create ghost card at the bottom of the backlog", async () => {

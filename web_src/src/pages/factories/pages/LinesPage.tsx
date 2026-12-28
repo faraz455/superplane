@@ -189,6 +189,7 @@ import type { WorkOrderListState } from "../lib/useWorkOrderListState";
 import { useWorkspaceWorkOrderListState } from "@/hooks/useWorkspaceWorkOrderListState";
 import { useWorkOrdersHeaderShortcuts } from "../lib/useWorkOrdersHeaderShortcuts";
 import { buildAssigneeFilterOptions, buildSourceFilterOptions } from "../lib/workOrderFilterOptions";
+import { BoardNoMatchNotice } from "../workOrders/WorkOrdersEmptyStates";
 import { FilterChips } from "../workOrders/header/FilterChips";
 import { FilterMenu } from "../workOrders/header/FilterMenu";
 import { ScopePills, type ScopePillOption } from "../workOrders/header/ScopePills";
@@ -943,6 +944,9 @@ export function LinesPage() {
               workOrders={workOrders}
               factory={factory}
               state={listState}
+              noMatch={
+                listState.hasActiveFilters && !workOrdersLoading && !isPlaceholderData && visibleWorkOrders.length === 0
+              }
               hostedCreditHeaderKicker={hostedCreditHeaderKicker}
               nextStepsRestore={
                 nextStepsCollapsed && nextStepBanner ? (
@@ -1103,6 +1107,7 @@ function LineDetailHeader({
   workOrders,
   factory,
   state,
+  noMatch,
   hostedCreditHeaderKicker,
   nextStepsRestore,
   intakes,
@@ -1118,6 +1123,7 @@ function LineDetailHeader({
   workOrders: FactoriesWorkOrder[];
   factory: FactoriesFactory | null;
   state: WorkOrderListState;
+  noMatch: boolean;
   hostedCreditHeaderKicker?: ReactNode;
   nextStepsRestore?: ReactNode;
   intakes: FactoriesFactoryIntake[];
@@ -1207,13 +1213,18 @@ function LineDetailHeader({
           </>
         }
         belowRow={
-          visibleFilterCount > 0 ? (
-            <FilterChips
-              state={state}
-              sourceOptions={sourceOptions}
-              assigneeOptions={assigneeOptions}
-              showPullRequestMerge={showPullRequestMerge}
-            />
+          visibleFilterCount > 0 || noMatch ? (
+            <>
+              {visibleFilterCount > 0 ? (
+                <FilterChips
+                  state={state}
+                  sourceOptions={sourceOptions}
+                  assigneeOptions={assigneeOptions}
+                  showPullRequestMerge={showPullRequestMerge}
+                />
+              ) : null}
+              {noMatch ? <BoardNoMatchNotice onShowAll={state.resetView} /> : null}
+            </>
           ) : undefined
         }
       />

@@ -103,3 +103,15 @@ export function WorkOrdersFilteredEmptyState({ onClearFilters }: WorkOrdersFilte
     </div>
   );
 }
+
+/** One line above the board. The columns stay, because their automations are still useful. */
+export function BoardNoMatchNotice({ onShowAll }: { onShowAll: () => void }) {
+  return (
+    <div className="flex items-center gap-2 text-[12px] text-muted-foreground" data-testid="board-no-match-notice">
+      <span>No tasks match the current filter.</span>
+      <Button type="button" variant="outline" size="sm" onClick={onShowAll}>
+        Show all tasks
+      </Button>
+    </div>
+  );
+}
