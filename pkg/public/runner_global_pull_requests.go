@@ -269,11 +269,20 @@ func writeRunnerPullRequestError(w http.ResponseWriter, err error) {
 	case errors.Is(err, factoryactions.ErrTaskPullRequestBitbucketTimeout):
 		http.Error(w, "Bitbucket did not answer in time. Try again later.", http.StatusGatewayTimeout)
 	case errors.As(err, &githubErr):
-		http.Error(w, "GitHub rejected the pull request: "+githubErr.Message, http.StatusBadGateway)
+		http.Error(w, "GitHub rejected the pull request: "+githubErr.Message, githubRejectionStatus(githubErr))
 	case errors.As(err, &bitbucketErr):
 		http.Error(w, "Bitbucket rejected the pull request: "+bitbucketErr.Message, http.StatusBadGateway)
 	default:
 		log.WithError(err).Error("runner pull request request failed")
 		http.Error(w, "Pull request request failed", http.StatusInternalServerError)
 	}
+}
+
+// githubRejectionStatus tells the agent whether a retry can help. A missing
+// permission does not change until a person changes the token.
+func githubRejectionStatus(err *github.ErrorResponse) int {
+	if err.Response != nil && (err.Response.StatusCode == http.StatusUnauthorized || err.Response.StatusCode == http.StatusForbidden) {
+		return http.StatusForbidden
+	}
+	return http.StatusBadGateway
 }

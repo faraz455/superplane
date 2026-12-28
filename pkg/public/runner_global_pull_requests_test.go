@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-github/v84/github"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -245,6 +246,19 @@ func TestRunnerPullRequestErrorReportsAGitHubTimeout(t *testing.T) {
 	writeRunnerPullRequestError(rec, fmt.Errorf("%w: %w", factoryactions.ErrTaskPullRequestGitHubTimeout, context.DeadlineExceeded))
 
 	assert.Equal(t, http.StatusGatewayTimeout, rec.Code)
+}
+
+func TestRunnerPullRequestErrorReportsAGitHubRejection(t *testing.T) {
+	for status, expected := range map[int]int{
+		http.StatusUnauthorized:        http.StatusForbidden,
+		http.StatusForbidden:           http.StatusForbidden,
+		http.StatusUnprocessableEntity: http.StatusBadGateway,
+	} {
+		rec := httptest.NewRecorder()
+		writeRunnerPullRequestError(rec, &github.ErrorResponse{Response: &http.Response{StatusCode: status}, Message: "not allowed"})
+		assert.Equal(t, expected, rec.Code)
+		assert.Contains(t, rec.Body.String(), "GitHub rejected the pull request: not allowed")
+	}
 }
 
 func TestRunnerPullRequestErrorReportsBitbucketFailures(t *testing.T) {
