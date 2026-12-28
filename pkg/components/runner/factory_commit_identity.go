@@ -310,7 +310,7 @@ email_of() {
 
 is_other_agent_email() {
   case "$1" in
-    agent@superplane.com|agent@superplane.ai|opencode@superplane.io)
+    agent@superplane.com|agent@superplane.ai|opencode@superplane.io|noreply@anthropic.com)
       return 0
       ;;
   esac

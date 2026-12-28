@@ -101,6 +101,7 @@ func TestFactoryCommitHookDropsOtherAgentTrailers(t *testing.T) {
 		"Co-authored-by: André Calil <andre@superplane.com>",
 		"Co-authored-by: SuperPlane Agent <agent@superplane.com>",
 		"Co-authored-by: OpenCode <opencode@superplane.io>",
+		"Co-Authored-By: Claude <noreply@anthropic.com>",
 		"Signed-off-by: Agent <agent@superplane.ai>",
 	}, "\n")
 	messagePath := filepath.Join(taskDir, "COMMIT_EDITMSG")
@@ -136,6 +137,7 @@ func TestFactoryCommitHookDropsOtherAgentTrailers(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(second, "<agent@superplane.com>"))
 	assert.NotContains(t, second, "agent@superplane.ai")
 	assert.NotContains(t, second, "opencode@superplane.io")
+	assert.NotContains(t, second, "noreply@anthropic.com")
 	assert.Equal(t, 1, strings.Count(second, "Co-authored-by: André Calil <andre@superplane.com>"))
 }
 
