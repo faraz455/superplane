@@ -11,9 +11,13 @@ export const showErrorToast = (message: string): void => {
 /**
  * Show a standardized success toast notification
  * @param message - The success message to display
+ * @param options.action - Button for the next step
  */
-export const showSuccessToast = (message: string): void => {
-  toast.success(message);
+export const showSuccessToast = (
+  message: string,
+  options?: { action?: { label: string; onClick: () => void } },
+): void => {
+  toast.success(message, options);
 };
 
 /**

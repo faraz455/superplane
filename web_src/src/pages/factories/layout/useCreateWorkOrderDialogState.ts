@@ -2,6 +2,7 @@ import type { FactoriesWorkOrder } from "@/api-client";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
+import { showSuccessToast } from "@/lib/toast";
 import { createWorkOrderPath, factoryHomePath, workOrderDetailPath } from "../lib/factoryPagePaths";
 import { isBoardPath } from "./factoriesRail";
 
@@ -37,13 +38,17 @@ export function useCreateWorkOrderDialogState(
   const completeCreateWorkOrder = useCallback(
     (orderNumber: string, order?: FactoriesWorkOrder) => {
       setCreateWorkOrderOpen(false);
+      const openTask = () =>
+        navigate(workOrderDetailPath(organizationId, factoryKey, orderNumber, firstLineId), {
+          replace: isCreateWorkOrderRoute,
+          state: order?.id ? { peekOrder: order } : undefined,
+        });
       if (isBoardPath(location.pathname) && !isCreateWorkOrderRoute) {
+        // A scope, a filter, or a search can hide the new card.
+        showSuccessToast(`Task ${orderNumber} created`, { action: { label: "Open", onClick: openTask } });
         return;
       }
-      navigate(workOrderDetailPath(organizationId, factoryKey, orderNumber, firstLineId), {
-        replace: isCreateWorkOrderRoute,
-        state: order?.id ? { peekOrder: order } : undefined,
-      });
+      openTask();
     },
     [factoryKey, firstLineId, isCreateWorkOrderRoute, location.pathname, navigate, organizationId],
   );

@@ -1,8 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { type ReactNode } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 
+import * as toast from "@/lib/toast";
 import { createWorkOrderPath, factoryHomePath, workOrderDetailPath, workOrdersPath } from "../lib/factoryPagePaths";
 import { useCreateWorkOrderDialogState } from "./useCreateWorkOrderDialogState";
 
@@ -73,6 +74,24 @@ describe("useCreateWorkOrderDialogState", () => {
 
     expect(result.current.createWorkOrderOpen).toBe(false);
     expect(result.current.href).toBe(factoryHomePath(ORGANIZATION_ID, FACTORY_KEY));
+  });
+
+  it("announces a task created on the board and opens it on request", () => {
+    const successToast = spyOn(toast, "showSuccessToast").mockImplementation(() => {});
+    const { result } = renderHook(() => useDialogState(true), {
+      wrapper: wrapper(factoryHomePath(ORGANIZATION_ID, FACTORY_KEY)),
+    });
+
+    act(() => {
+      result.current.completeCreateWorkOrder("102");
+    });
+    const options = successToast.mock.calls[0]?.[1];
+    successToast.mockRestore();
+    act(() => options?.action?.onClick());
+
+    expect(result.current.href).toBe(
+      workOrderDetailPath(ORGANIZATION_ID, FACTORY_KEY, "102", "line-plan-and-implement"),
+    );
   });
 
   it("does not open from New Task when create is not allowed", () => {
