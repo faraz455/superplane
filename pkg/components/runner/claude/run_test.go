@@ -495,6 +495,48 @@ func TestClaudeAnalysisRunRecordsAgentMessageFromFailedTurn(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestClaudeRunSavesTheCauseOfAFailedPrompt(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		cli      string
+		expected map[string]any
+	}{
+		{
+			name: "error result with a usage limit",
+			cli: `printf '%s\n' '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"five_hour","resetsAt":1798477200}}'
+printf '%s\n' '{"type":"result","is_error":true,"result":"You have hit your session limit"}'`,
+			expected: map[string]any{"source": "agent", "exit_code": float64(1), "message": "You have hit your session limit", "limit_resets_at": float64(1798477200)},
+		},
+		{
+			name:     "CLI that stops without a result",
+			cli:      "echo 'starting' >&2; echo 'Error: cannot start' >&2; exit 3",
+			expected: map[string]any{"source": "agent", "exit_code": float64(3), "message": "starting\nError: cannot start"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			prompt := filepath.Join(dir, "prompt.txt")
+			resultFile := filepath.Join(dir, "result.json")
+			require.NoError(t, os.WriteFile(prompt, []byte("Do the task."), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "prompt_count"), []byte("0\n"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "claude"), []byte("#!/bin/sh\n"+tc.cli+"\n"), 0o700))
+			script, err := filepath.Abs("run.js")
+			require.NoError(t, err)
+			cmd := exec.Command("node", script, prompt)
+			cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"),
+				"SUPERPLANE_TASK_DIR="+dir, "SUPERPLANE_RESULT_FILE="+resultFile)
+			output, err := cmd.CombinedOutput()
+			require.Error(t, err, string(output))
+
+			content, err := os.ReadFile(resultFile)
+			require.NoError(t, err, string(output))
+			var result map[string]any
+			require.NoError(t, json.Unmarshal(content, &result))
+			assert.Equal(t, tc.expected, result["failure"])
+		})
+	}
+}
+
 func TestFormatStreamJsonLinesEmitsToolRecords(t *testing.T) {
 	output := runClaudeFormatter(t, []string{
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"git status"}}]}}`,

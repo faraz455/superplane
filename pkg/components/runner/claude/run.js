@@ -16,6 +16,7 @@ const TOOL_RESULT_MAX_CHARS = 800;
 const TOOL_RESULT_MAX_LINES = 24;
 const SESSION_FILE = "claude_session";
 const MAX_STATUS_ATTEMPTS = 4;
+const MAX_STDERR_LINES = 20;
 
 function loadActivityStreamModule() {
   const taskDir = process.env.SUPERPLANE_TASK_DIR || "";
@@ -499,14 +500,14 @@ async function runPrompt(promptFile, model, thinking) {
   });
   rl.on("line", (raw) => formatter.handleLine(raw));
 
-  const exitCode = await Promise.all([
+  const [exitCode, , stderr] = await Promise.all([
     new Promise((resolve, reject) => {
       child.on("error", reject);
       child.on("close", (code) => resolve(code == null ? 1 : code));
     }),
     new Promise((resolve) => rl.on("close", resolve)),
     stderrDone,
-  ]).then(([code]) => code);
+  ]);
 
   // A nonzero exit code always means failure. But `claude -p` exits 0 even
   // when its own result event reports is_error: it treated a soft failure
@@ -515,7 +516,13 @@ async function runPrompt(promptFile, model, thinking) {
   // everything downstream that reads it — actually fails.
   const failed = exitCode !== 0 || formatter.resultFailed();
   formatter.flush(failed);
-  const resultJSON = formatter.resultWithTelemetry({ failed, model });
+  const resultJSON = formatter.resultWithTelemetry({
+    failed,
+    model,
+    failure: failed
+      ? promptFailure(exitCode, formatter.errorText(), stderr, formatter.limitResetsAt())
+      : undefined,
+  });
   await reportSubscriptionUsage(formatter.subscriptionUsage());
   if (failed && process.env[CLAUDE_SUBSCRIPTION_PROXY_ENV] &&
       claudeSubscriptionAuthFailure(claudeErrorText(JSON.parse(resultJSON)))) {
@@ -612,6 +619,7 @@ function createFormatter(promptFile, onSession, activityOverride, model) {
   let resultFailed = false;
   let apiRetryCount = 0;
   let sawRateLimit = false;
+  let limitResetsAt = 0;
   let errorText = "";
   let lastRecordedMessageId = "";
   const successfulCalls = [];
@@ -746,6 +754,7 @@ function createFormatter(promptFile, onSession, activityOverride, model) {
             break;
           }
           sawRateLimit = true;
+          if (Number.isSafeInteger(info?.resetsAt) && info.resetsAt > 0) limitResetsAt = info.resetsAt;
           activity.notice("rate_limit", "Claude rate limit notice");
           println("Rate limit notice — waiting to continue…");
           break;
@@ -816,6 +825,9 @@ function createFormatter(promptFile, onSession, activityOverride, model) {
       if (outcomes.length > 0) {
         parsed.modelCallOutcomes = outcomes;
       }
+      if (options && options.failure) {
+        parsed.failure = options.failure;
+      }
       telemetry.attachToResult(parsed, { name: promptSeriesName(promptFile) });
       const activity = loadActivityStreamModule();
       return JSON.stringify(activity.sanitizeLogValue ? activity.sanitizeLogValue(parsed) : parsed);
@@ -827,6 +839,13 @@ function createFormatter(promptFile, onSession, activityOverride, model) {
     // that failure from the rest of the pipeline.
     resultFailed() {
       return resultFailed;
+    },
+    errorText() {
+      return resultFailed ? errorText : "";
+    },
+    // The time, in Unix seconds, when a usage limit that stopped the turn ends.
+    limitResetsAt() {
+      return limitResetsAt;
     },
   };
 }
@@ -849,12 +868,34 @@ function writeStderr(value) {
   process.stderr.write(safe);
 }
 
+// pipeRedactedStderr resolves with the last lines, which hold the reason when
+// the CLI stops without a result.
 function pipeRedactedStderr(stream) {
   const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
+  const last = [];
   lines.on("line", (line) => {
     writeStderr(`${line}\n`);
+    if (line.trim()) last.push(line);
+    if (last.length > MAX_STDERR_LINES) last.shift();
   });
-  return new Promise((resolve) => lines.on("close", resolve));
+  return new Promise((resolve) => lines.on("close", () => resolve(last.join("\n"))));
+}
+
+// promptFailure is the "failure" field of the task result. SuperPlane reads
+// it to show the cause on the task.
+function promptFailure(exitCode, errorText, stderr, limitResetsAt) {
+  const { failureMessage } = require(
+    [__dirname, path.join(__dirname, "..")]
+      .map((dir) => path.join(dir, "step_failure.js"))
+      .find((file) => fs.existsSync(file)),
+  );
+  const failure = {
+    source: "agent",
+    exit_code: exitCode || 1,
+    message: failureMessage(errorText || stderr),
+  };
+  if (limitResetsAt) failure.limit_resets_at = limitResetsAt;
+  return failure;
 }
 
 function createToolTracker(telemetry) {

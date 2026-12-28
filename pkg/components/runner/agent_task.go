@@ -251,11 +251,13 @@ _sp_install_workspace_skills "$SUPERPLANE_TASK_DIR/.agents/skills" .agents/skill
 `
 }
 
+// agentStepPrologue starts every command from WrapAgentStepCommand.
+const agentStepPrologue = "_sp_status=0\n"
+
 // WrapAgentStepCommand runs command, then merges accumulated LLM usage into
 // SUPERPLANE_RESULT_FILE even when command exits non-zero.
 func WrapAgentStepCommand(command string) string {
-	return `_sp_status=0
-_sp_merge_llm_usage() {
+	return agentStepPrologue + `_sp_merge_llm_usage() {
   node "$SUPERPLANE_TASK_DIR/llm_usage.js" merge || true
 }
 trap '_sp_merge_llm_usage' EXIT

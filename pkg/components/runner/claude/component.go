@@ -194,6 +194,7 @@ func (c *RunClaudeCode) Execute(ctx core.ExecutionContext) error {
 	task.Files = runner.AppendPlanningSessionContinuation(ctx, environment, task.Files)
 	environment, task.Files = runner.AttachWorkspaceAgentResources(ctx, environment, task.Files)
 	task.Commands = runner.ApplyFactoryCheckout(task.Files, task.Commands, spec.Steps, runner.SkipRepositoryCheckout(ctx.Configuration))
+	task.Commands, task.Files = runner.RecordStepFailures(task.Commands, task.Files)
 	environment, task.Files = runner.AttachFactoryCommitIdentity(ctx, environment, task.Files)
 	params := runner.CreateTaskParams{
 		Reviewer: runner.ReviewerFor(ctx.Configuration, runner.ReviewerRoute{

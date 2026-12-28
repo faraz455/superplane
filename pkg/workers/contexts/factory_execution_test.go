@@ -152,7 +152,8 @@ func TestFactoryAgentStartupResolvesEnvironmentOnce(t *testing.T) {
 				}
 				assert.Contains(t, files["prompts/01-review.txt"], "Use the imported GitHub credentials.")
 				assert.Equal(t, "echo prepare-github", files["setup/01-set-up-github.sh"])
-				assert.Contains(t, payload.Commands[1].Command, "setup/01-set-up-github.sh")
+				// Claude Code moves each command to a file to record its failure.
+				assert.Contains(t, payload.Commands[1].Command+files["commands/02.sh"], "setup/01-set-up-github.sh")
 				assert.Equal(t, 1, secrets.reads["integration:github"])
 				assert.Equal(t, 1, secrets.reads["secret:imported"])
 				assert.Equal(t, 1, secrets.reads["key:explicit/token"])
