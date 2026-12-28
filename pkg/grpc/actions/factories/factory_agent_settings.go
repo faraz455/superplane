@@ -19,7 +19,7 @@ import (
 // does not make it survive admin reset automatically.
 var factoryAgentSettingFields = []string{
 	"model", models.AutomationRequestedModelKey, "cursorVariant", "thinkingLevel", "hostedProvider", "credentials", "llmProvider",
-	"machineType", "executionTimeoutSeconds", "workingDirectory", "maxTurns",
+	"machineType", "executionTimeoutSeconds", "recoveryAttempts", "workingDirectory", "maxTurns",
 	"includeVisualEvidence", "disabledAgentResourceIds", "disabledAgentResourceTools",
 	"enabledAgentResourceTools", models.EnableReviewerField, "skipSetupCommands", "skipRepositoryCheckout", "environmentFrom",
 	"additionalInstructions", "mergeConfidenceRiskRules",
