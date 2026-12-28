@@ -125,11 +125,22 @@ func processTaskStatus(
 	if result != nil {
 		out["result"] = result
 	}
+	var reason *failureReason
+	if channel == FailedOutputChannel {
+		reason = taskFailureReason(task, finishedEventType, configuration)
+	}
+	if reason != nil {
+		out["error"] = reason.Message()
+	}
 	if isAnalysisSessionExecution(state) {
 		// Workflow steps read the published plan through task().spec.
 		delete(out, "result")
 		if errorMessage != "" && finishedEventType != "runnerCursor.finished" {
 			out["error"] = "Refinement runner task failed. See the run activity."
+		}
+		if reason != nil {
+			// The task output can contain the plan or a credential.
+			out["error"] = reason.SafeMessage()
 		}
 	}
 	if channel == FailedOutputChannel && !taskCanceled(task) && logger != nil {
