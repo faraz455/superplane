@@ -49,8 +49,8 @@ type FactoryContext interface {
 	// be open.
 	SetWorkOrderStatusNote(params SetWorkOrderStatusNoteParams) (*WorkOrderStatusNote, error)
 	// SetRunStatusNote upserts a status note on the open work order of the
-	// current run. An empty headline removes the note. It does nothing when
-	// the run has no open work order, for example while a task is planned.
+	// current run. An empty headline removes the note. In a planning run, the
+	// note is a message in the planning chat. It does nothing in other runs.
 	SetRunStatusNote(noteKey, headline, body string) error
 	AddPullRequest(params AddPullRequestParams) (*PullRequest, error)
 	UpdatePullRequest(params UpdatePullRequestParams) (*PullRequest, error)

@@ -1646,6 +1646,30 @@ func TestFactoryContext_SetRunStatusNote(t *testing.T) {
 	assert.Empty(t, notes())
 }
 
+func TestFactoryContext_SetRunStatusNoteInPlanningIsAChatMessage(t *testing.T) {
+	r := support.Setup(t)
+	defer r.Close()
+
+	factory, err := models.CreateFactory(database.Conn(), r.Organization.ID, support.RandomName("factory"), "", "")
+	require.NoError(t, err)
+	canvas, nodeExecution, run := setupFactoryAppExecution(t, r, factory.ID)
+	now := time.Now()
+	session := &models.FactoryPlanningSession{
+		ID: uuid.New(), OrganizationID: r.Organization.ID, FactoryID: factory.ID, CreatedByUserID: &r.User,
+		Repository: "acme/api", Kind: models.PlanningSessionKindWorkOrderAnalysis, State: models.PlanningSessionStateRunning,
+		CanvasID: &canvas.ID, CanvasRunID: &run.ID, HeartbeatAt: now, CreatedAt: now, UpdatedAt: now,
+	}
+	require.NoError(t, database.Conn().Create(session).Error)
+
+	ctx := NewFactoryContext(database.Conn(), canvas, nodeExecution)
+	require.NoError(t, ctx.SetRunStatusNote("retry", "The agent starts again", "The runner stopped."))
+	require.NoError(t, ctx.SetRunStatusNote("retry", "", ""))
+	messages, err := models.ListPlanningSessionMessages(database.Conn(), session.ID)
+	require.NoError(t, err)
+	require.Len(t, messages, 1)
+	assert.Equal(t, "The agent starts again.\n\nThe runner stopped.", messages[0].Text)
+}
+
 func TestFactoryContext_AddWorkOrderArtifact(t *testing.T) {
 	r := support.Setup(t)
 	defer r.Close()

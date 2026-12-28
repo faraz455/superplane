@@ -1015,7 +1015,7 @@ func (c *FactoryContext) SetRunStatusNote(noteKey, headline, body string) error 
 	}
 	orderID, linked := orderIDs[c.execution.RunID]
 	if !linked {
-		return nil
+		return c.addPlanningMessage(headline, body)
 	}
 	order, err := c.resolveWorkOrder(orderID.String())
 	if err != nil {
@@ -1035,6 +1035,32 @@ func (c *FactoryContext) SetRunStatusNote(noteKey, headline, body string) error 
 		return err
 	}
 	c.notifyWorkOrderUpdated(order.FactoryID, order.ID, factory.EventTypeOrderStatusNoteUpdated)
+	return nil
+}
+
+// addPlanningMessage shows the note in the chat of a planning run, because a
+// draft cannot carry a note. The chat keeps its messages, so there is nothing
+// to remove later.
+func (c *FactoryContext) addPlanningMessage(headline, body string) error {
+	if headline == "" {
+		return nil
+	}
+	session, err := models.FindPlanningSessionByRun(c.tx, c.execution.RunID)
+	if errors.Is(err, models.ErrFactoryPlanningSessionNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if session.State == models.PlanningSessionStateEnded {
+		return nil
+	}
+	if err := session.RecordAgentMessage(c.tx, strings.TrimSpace(headline+".\n\n"+body)); err != nil {
+		return err
+	}
+	if session.DraftWorkOrderID != nil {
+		c.notifyWorkOrderUpdated(session.FactoryID, *session.DraftWorkOrderID, factory.EventTypeOrderUpdated)
+	}
 	return nil
 }
 
