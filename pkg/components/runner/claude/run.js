@@ -682,6 +682,11 @@ function createFormatter(promptFile, onSession, activityOverride, model) {
   let apiRetryCount = 0;
   let sawRateLimit = false;
   let limitResetsAt = 0;
+  // A later error of this prompt has another cause when Claude answers again.
+  const limitIsOver = () => {
+    sawRateLimit = false;
+    limitResetsAt = 0;
+  };
   let errorText = "";
   let lastRecordedMessageId = "";
   const successfulCalls = [];
@@ -768,6 +773,8 @@ function createFormatter(promptFile, onSession, activityOverride, model) {
                 (block) => block && block.type === "tool_use",
               ),
           });
+          // The CLI writes a refusal as a message of a synthetic model.
+          if (message.model && message.model !== "<synthetic>") limitIsOver();
           if (!messageId || messageId !== lastRecordedMessageId) {
             lastRecordedMessageId = messageId;
             const occurredAt = new Date().toISOString();
@@ -810,6 +817,7 @@ function createFormatter(promptFile, onSession, activityOverride, model) {
               resetsAt: Number.isSafeInteger(window.resetsAt) && window.resetsAt > 0 ? window.resetsAt : undefined,
             });
           }
+          if (info?.status === "allowed" || info?.status === "allowed_warning") limitIsOver();
           if (info?.status === "allowed") break;
           if (info?.status === "allowed_warning") {
             activity.notice("rate_limit", "Approaching a Claude usage limit");

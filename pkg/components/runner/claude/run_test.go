@@ -508,6 +508,13 @@ printf '%s\n' '{"type":"result","is_error":true,"result":"You have hit your sess
 			expected: map[string]any{"source": "agent", "exit_code": float64(1), "message": "You have hit your session limit", "limit_resets_at": float64(1798477200)},
 		},
 		{
+			name: "another error after the usage limit ended",
+			cli: `printf '%s\n' '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"five_hour","resetsAt":1798477200}}'
+printf '%s\n' '{"type":"assistant","message":{"id":"m1","model":"claude-opus-5-6","content":[{"type":"text","text":"Working."}]}}'
+printf '%s\n' '{"type":"result","is_error":true,"result":"Prompt is too long"}'`,
+			expected: map[string]any{"source": "agent", "exit_code": float64(1), "message": "Prompt is too long"},
+		},
+		{
 			name:     "CLI that stops without a result",
 			cli:      "echo 'starting' >&2; echo 'Error: cannot start' >&2; exit 3",
 			expected: map[string]any{"source": "agent", "exit_code": float64(3), "message": "starting\nError: cannot start"},
