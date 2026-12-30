@@ -643,8 +643,19 @@ func (o *FactoryWorkOrder) ClearAutoStart(tx *gorm.DB) (bool, error) {
 }
 
 func (o *FactoryWorkOrder) LockForUpdate(tx *gorm.DB) error {
+	return o.lock(tx, clause.Locking{Strength: "UPDATE"})
+}
+
+// TryLock locks the task without waiting. It is for a caller that already
+// holds a run or a line: a close locks the task first, so waiting here could
+// deadlock.
+func (o *FactoryWorkOrder) TryLock(tx *gorm.DB) error {
+	return o.lock(tx, clause.Locking{Strength: "NO KEY UPDATE", Options: "NOWAIT"})
+}
+
+func (o *FactoryWorkOrder) lock(tx *gorm.DB, locking clause.Locking) error {
 	var locked FactoryWorkOrder
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", o.ID).
+	err := tx.Clauses(locking).Where("id = ?", o.ID).
 		First(&locked).
 		Error
 	if err != nil {

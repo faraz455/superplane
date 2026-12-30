@@ -796,6 +796,12 @@ func (w *RunFinalizer) executeNextFactoryLineStep(tx *gorm.DB, runID uuid.UUID) 
 		return nil, nil, err
 	}
 
+	// Without the lock, a close that is not committed yet would miss the run
+	// of the next step. On contention this pass rolls back and runs again.
+	if err := workOrder.TryLock(tx); err != nil {
+		return nil, nil, err
+	}
+
 	// The order closed while this step was running. The traversal is
 	// abandoned, not just paused: finish it as cancelled so the order
 	// doesn't keep a zombie active dispatch (which would block any

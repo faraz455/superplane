@@ -1,6 +1,7 @@
 package workers
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"testing"
@@ -1097,6 +1098,65 @@ func Test__RunFinalizer__AutoAdvanceIntoDoneClosesTask(t *testing.T) {
 			assert.Equal(t, models.FactoryWorkOrderResultCompleted, reloadedOrder.Result)
 		})
 	}
+}
+
+func Test__RunFinalizer__DoesNotStartTheNextStepWhileTheTaskCloses(t *testing.T) {
+	r := support.Setup(t)
+	defer r.Close()
+	db := database.DB(t.Context())
+	factory, err := models.CreateFactory(db, r.Organization.ID, support.RandomName("factory"), "", "")
+	require.NoError(t, err)
+	order, err := factory.CreateWorkOrder(db, "Ship feature", "", &r.User, nil, nil)
+	require.NoError(t, err)
+	dispatchWorkOrderForTest(t, order)
+	planApp, planEntry := support.CreateFactoryAppWithOnRunTrigger(t, r, factory.ID, "plan", "start-plan")
+	buildApp, buildEntry := support.CreateFactoryAppWithOnRunTrigger(t, r, factory.ID, "build", "start-build")
+	line, err := factory.CreateLine(db, "ship", []models.FactoryLineStep{
+		{Type: models.FactoryLineStepTypeRunApp, AppID: planApp.ID, Entrypoint: planEntry},
+		{Type: models.FactoryLineStepTypeRunApp, AppID: buildApp.ID, Entrypoint: buildEntry},
+	})
+	require.NoError(t, err)
+	var step *models.FactoryLineStepResult
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		var dispatchErr error
+		_, step, dispatchErr = line.Dispatch(tx, order)
+		return dispatchErr
+	}))
+	finishPassedRun(t, step.Run)
+
+	amqpURL, _ := config.RabbitMQURL()
+	finalizer := NewRunFinalizer(amqpURL, r.Registry)
+	closed := make(chan error, 1)
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if _, err := models.LockCanvasRunInTransaction(tx, step.Run.ID); err != nil {
+			return err
+		}
+		// The close changes the task, then waits for the run that this transaction holds.
+		go func() {
+			_, err := order.Close(database.DB(context.Background()), models.FactoryWorkOrderResultManualRejected, &r.User)
+			closed <- err
+		}()
+		require.Eventually(t, func() bool {
+			var waiting int64
+			err := db.Raw("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").Scan(&waiting).Error
+			return err == nil && waiting > 0
+		}, 10*time.Second, 20*time.Millisecond)
+
+		_, _, err := finalizer.executeNextFactoryLineStep(tx, step.Run.ID)
+		return err
+	})
+	assert.Error(t, err, "this pass must give way to the close")
+	require.NoError(t, <-closed)
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		_, _, err := finalizer.executeNextFactoryLineStep(tx, step.Run.ID)
+		return err
+	}))
+
+	var runs int64
+	require.NoError(t, db.Model(&models.CanvasRun{}).Where("workflow_id = ?", buildApp.ID).Count(&runs).Error)
+	assert.Zero(t, runs, "a closed task must not start its next step")
+	_, err = order.FindActiveLineDispatch(db)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 }
 
 func Test__RunFinalizer__ClosesTaskAfterImplementWhenPullRequestsAreDone(t *testing.T) {

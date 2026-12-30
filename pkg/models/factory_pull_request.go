@@ -956,7 +956,7 @@ func (o *FactoryWorkOrder) CloseAfterImplement(tx *gorm.DB, run *CanvasRun) (boo
 	if FactoryAppTemplateID(version.Nodes) != FactoryAppTemplateImplementID {
 		return false, nil
 	}
-	if err := o.LockForUpdate(tx); err != nil {
+	if err := o.TryLock(tx); err != nil {
 		return false, err
 	}
 	if !o.IsOpen() {
