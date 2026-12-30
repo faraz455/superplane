@@ -19,4 +19,6 @@ kill_delay = "3s"
 time = true
 
 [misc]
-clean_on_exit = true
+# Air deletes the full tmp directory on exit when this is true. The directory
+# also holds caches, reports, and work areas.
+clean_on_exit = false
