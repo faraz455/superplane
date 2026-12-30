@@ -82,6 +82,10 @@ func UpdateWorkOrderStatus(
 			return err
 		}
 
+		if err := order.LockForStatusChange(tx); err != nil {
+			return err
+		}
+
 		fromState = order.State
 		leftColumn, err = models.WorkOrderBoardColumn(tx, order)
 		if err != nil {

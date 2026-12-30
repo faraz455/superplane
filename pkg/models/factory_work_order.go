@@ -646,6 +646,13 @@ func (o *FactoryWorkOrder) LockForUpdate(tx *gorm.DB) error {
 	return o.lock(tx, clause.Locking{Strength: "UPDATE"})
 }
 
+// LockForStatusChange locks the task before a change that can cancel its runs.
+// Other transactions can still add events: the end of a run adds one while it
+// holds that run, so LockForUpdate could deadlock with the cancellation.
+func (o *FactoryWorkOrder) LockForStatusChange(tx *gorm.DB) error {
+	return o.lock(tx, clause.Locking{Strength: "NO KEY UPDATE"})
+}
+
 // TryLock locks the task without waiting. It is for a caller that already
 // holds a run or a line: a close locks the task first, so waiting here could
 // deadlock.
