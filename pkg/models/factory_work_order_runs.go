@@ -324,6 +324,11 @@ func (o *FactoryWorkOrder) cancelRuns(tx *gorm.DB, update FactoryWorkOrderStatus
 		if update.Run != nil && runs[i].ID == update.Run.ID {
 			continue
 		}
+		// The pull request event that closes the task also starts PR Closure.
+		// That run still updates the source issue. Only a person stops it.
+		if update.Actor == nil && runs[i].isPRClosure() {
+			continue
+		}
 		result, err := runs[i].requestRunTermination(tx, update.Actor, "")
 		if err != nil {
 			return err
@@ -337,4 +342,8 @@ func (o *FactoryWorkOrder) cancelRuns(tx *gorm.DB, update FactoryWorkOrderStatus
 		update.OnRunsCancelled(results)
 	}
 	return nil
+}
+
+func (r *CanvasRun) isPRClosure() bool {
+	return r.FactoryContext != nil && r.FactoryContext.Data().TemplateID == FactoryAppTemplatePRClosureID
 }

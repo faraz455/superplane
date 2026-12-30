@@ -17,11 +17,14 @@ import (
 	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/superplanehq/superplane/pkg/config"
 	"github.com/superplanehq/superplane/pkg/crypto"
 	"github.com/superplanehq/superplane/pkg/database"
+	"github.com/superplanehq/superplane/pkg/grpc/actions/messages"
 	"github.com/superplanehq/superplane/pkg/models"
 	factoryevents "github.com/superplanehq/superplane/pkg/models/factory"
 	pb "github.com/superplanehq/superplane/pkg/protos/factories"
+	testconsumer "github.com/superplanehq/superplane/test/consumer"
 	"github.com/superplanehq/superplane/test/support"
 	"gorm.io/gorm"
 )
@@ -1271,6 +1274,28 @@ func TestRefreshFactoryPullRequestMergeabilityFromGitHubEvent_ClosesWorkOrder(t 
 		reloaded = reload(t, factory, order.ID)
 		assert.Equal(t, models.FactoryWorkOrderStateClosed, reloaded.State)
 		assert.Equal(t, models.FactoryWorkOrderResultCompleted, reloaded.Result, "one merged pull request completes the task")
+	})
+
+	t.Run("publishes the runs that the close cancels", func(t *testing.T) {
+		factory, order, webhook := setupOpenOrder(t, "acme/app", 69)
+		app, entrypoint := support.CreateFactoryAppWithOnRunTrigger(t, r, factory.ID, "review", "start")
+		run, err := models.CreateCanvasRunInTransaction(db, app.ID, entrypoint, models.CanvasRunStateStarted, "")
+		require.NoError(t, err)
+		require.NoError(t, db.Model(run).Update("input", models.NewJSONValue(map[string]any{
+			"work_order": map[string]any{"id": order.ID.String()},
+		})).Error)
+		amqpURL, err := config.RabbitMQURL()
+		require.NoError(t, err)
+		consumer := testconsumer.New(amqpURL, messages.CanvasRunRoutingKey)
+		consumer.Start()
+		defer consumer.Stop()
+
+		deliver(webhook, closedPayload("acme/app", 69, true))
+
+		run, err = models.FindUnscopedCanvasRun(db, run.ID)
+		require.NoError(t, err)
+		assert.Equal(t, models.CanvasRunStateCancelling, run.State)
+		assert.True(t, consumer.HasReceivedMessage())
 	})
 
 	t.Run("ignores a repository with no matching pull request", func(t *testing.T) {

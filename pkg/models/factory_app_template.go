@@ -13,6 +13,7 @@ const (
 	FactoryAppTemplateMetadataKey        = "factoryTemplate"
 	FactoryAppTemplateBacklogID          = "backlog"
 	FactoryAppTemplateImplementID        = "line-implementation"
+	FactoryAppTemplatePRClosureID        = "pr-closure"
 	FactoryAppTemplateCustomAutomationID = "custom-verification"
 	FactoryAppTemplateVisualEvidenceID   = "visual-evidence"
 	FactoryAppBacklogTriggerID           = "trigger"

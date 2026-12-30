@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/go-github/v84/github"
 	log "github.com/sirupsen/logrus"
+	"github.com/superplanehq/superplane/pkg/grpc/actions/messages"
 	githubcommon "github.com/superplanehq/superplane/pkg/integrations/github/common"
 	"github.com/superplanehq/superplane/pkg/models"
 	factoryevents "github.com/superplanehq/superplane/pkg/models/factory"
@@ -180,6 +181,7 @@ func closeFactoryWorkOrderFromGitHub(
 		false,
 		outcome.leftColumn,
 	)
+	messages.PublishWorkOrderRunCancellations(db, outcome.order)
 	return nil
 }
 

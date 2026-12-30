@@ -111,7 +111,7 @@ func (r *CanvasRun) BeforeCreate(tx *gorm.DB) error {
 			key = "backlog"
 		case templateID == "risk-score" || templateID == "visual-evidence" || templateID == "review-request" || strings.HasPrefix(templateID, "pr-feedback:"):
 			key = "verify"
-		case templateID == "pr-closure":
+		case templateID == FactoryAppTemplatePRClosureID:
 			key = "done"
 		}
 	}

@@ -69,3 +69,54 @@ func Test__FactoryWorkOrder__Close__CancelsExclusiveCreator(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, models.CanvasRunStateCancelling, source.State)
 }
+
+func Test__FactoryWorkOrder__Close__LeavesPRClosureRunning(t *testing.T) {
+	for name, test := range map[string]struct {
+		byPerson bool
+		want     string
+	}{
+		"pull request event": {want: models.CanvasRunStateStarted},
+		"person":             {byPerson: true, want: models.CanvasRunStateCancelling},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := support.Setup(t)
+			db := database.DB(t.Context())
+			factory, err := models.CreateFactory(db, r.Organization.ID, support.RandomName("factory"), "", "")
+			require.NoError(t, err)
+			order, err := factory.CreateWorkOrder(db, "Merged", "", &r.User, nil, nil)
+			require.NoError(t, err)
+			_, err = order.UpdateStatus(db, models.FactoryWorkOrderStatusUpdate{ToState: models.FactoryWorkOrderStateOpen, Actor: &r.User})
+			require.NoError(t, err)
+
+			createRun := func(template string) *models.CanvasRun {
+				app, entrypoint := support.CreateFactoryAppWithOnRunTrigger(t, r, factory.ID, template, "start")
+				require.NoError(t, app.StampFactoryAppTemplate(db, entrypoint, template, 1))
+				run, err := models.CreateCanvasRunInTransaction(db, app.ID, entrypoint, models.CanvasRunStateStarted, "")
+				require.NoError(t, err)
+				require.NoError(t, db.Model(run).Update("input", models.NewJSONValue(map[string]any{
+					"work_order": map[string]any{"id": order.ID.String()},
+				})).Error)
+				return run
+			}
+			closure := createRun(models.FactoryAppTemplatePRClosureID)
+			agent := createRun(models.FactoryAppTemplateVisualEvidenceID)
+
+			update := models.FactoryWorkOrderStatusUpdate{
+				ToState: models.FactoryWorkOrderStateClosed,
+				Result:  models.FactoryWorkOrderResultCompleted,
+			}
+			if test.byPerson {
+				update.Actor = &r.User
+			}
+			_, err = order.UpdateStatus(db, update)
+			require.NoError(t, err)
+
+			closure, err = models.FindUnscopedCanvasRun(db, closure.ID)
+			require.NoError(t, err)
+			assert.Equal(t, test.want, closure.State)
+			agent, err = models.FindUnscopedCanvasRun(db, agent.ID)
+			require.NoError(t, err)
+			assert.Equal(t, models.CanvasRunStateCancelling, agent.State)
+		})
+	}
+}
