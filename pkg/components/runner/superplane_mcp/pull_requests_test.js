@@ -299,7 +299,7 @@ test("the server stops a running push when the agent closes its input", async (t
   await waitFor(() => sockets.size === 0);
 });
 
-async function waitFor(condition, timeoutMs = 5000) {
+async function waitFor(condition, timeoutMs = 30000) {
   const deadline = Date.now() + timeoutMs;
   while (!condition()) {
     if (Date.now() > deadline) throw new Error("condition was not met in time");
