@@ -22,6 +22,10 @@ FROM gcr.io/distroless/static-debian12:nonroot AS runtime
 COPY --from=build /runner /usr/local/bin/runner
 ENTRYPOINT ["/usr/local/bin/runner"]
 
+# Debian has MariaDB, not MySQL. The two differ, for example in the login of
+# MySQL 8, so the runner takes the server from the official image.
+FROM mysql:8.4 AS mysql
+
 # cursorsandbox on linux/arm64 needs glibc 2.39. Bookworm ships 2.36.
 # Trixie ships 2.41. Playwright 1.63 supports Debian 13.
 FROM node:22-trixie-slim AS local
@@ -82,6 +86,22 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 ENV WHISPER_MODEL=/usr/local/share/whisper/ggml-tiny.bin
+
+# Databases for the checks of a task. Agents start them with test-service.
+# Debian names the libaio library libaio.so.1t64, and mysqld needs libaio.so.1.
+COPY --from=mysql /usr/sbin/mysqld /usr/sbin/mysqld
+COPY --from=mysql /usr/bin/mysql /usr/bin/mysqladmin /usr/bin/mysqldump /usr/bin/
+COPY --from=mysql /usr/lib64/mysql/private /usr/lib64/mysql/private
+COPY --from=mysql /usr/lib64/mysql/plugin /usr/lib64/mysql/plugin
+COPY --from=mysql /usr/share/mysql-8.4 /usr/share/mysql-8.4
+COPY release/runner/scripts/test-service.sh /usr/local/bin/test-service
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends postgresql-common \
+  && echo "create_main_cluster = false" >> /etc/postgresql-common/createcluster.conf \
+  && apt-get install -y --no-install-recommends libaio1t64 libncurses6 postgresql redis-server \
+  && ln -s libaio.so.1t64 "$(dpkg -L libaio1t64 | sed -n 's|/libaio.so.1t64$|/libaio.so.1|p')" \
+  && mysqld --version \
+  && rm -rf /var/lib/apt/lists/*
 
 # Share the API login lockfile, but include the native execution dependencies.
 COPY release/cursor-login/package.json release/cursor-login/package-lock.json /opt/cursor-sdk/
