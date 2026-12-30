@@ -240,6 +240,7 @@ test.dev.disk:
 test.dev.scripts:
 	bash scripts/keep_running_test.sh
 	bash scripts/db_snapshot_test.sh
+	bash scripts/update_dev_test.sh
 
 .PHONY: dev.setup.runner.fleet
 dev.setup.runner.fleet:
@@ -271,6 +272,20 @@ dev.server:
 ifeq ($(strip $(CI)),)
 	@$(MAKE) dev.runners
 endif
+
+# Stop the server but keep the containers. The server also stays stopped when
+# the app container starts again.
+.PHONY: dev.server.stop
+dev.server.stop:
+	@$(MAKE) dev.test.is.running
+	@$(COMPOSE_RUNNER) stop fleet-manager
+	@$(COMPOSE) exec -T app bash /app/docker-entrypoint.dev.sh stop
+
+# Local only. Saves a snapshot, merges the new upstream version, installs it,
+# and starts the server again. If a check fails, nothing changes.
+.PHONY: update
+update:
+	@LOCAL_RUNNER_NETWORK="$(LOCAL_RUNNER_NETWORK)" bash ./scripts/update_dev.sh
 
 dev.server.fg:
 	@test -n "$$($(COMPOSE) ps --status running -q app 2>/dev/null)" || { echo "Run \`make dev.up\` first (app container is not running)." >&2; exit 1; }

@@ -81,6 +81,14 @@ also starts again if you started it with `make dev.server` in the current app
 container. After `make dev.up` creates a new container, run `make dev.server`
 again.
 
+To install a new upstream version, commit your changes and run `make update`
+while the containers run. It stops the server, saves a
+[snapshot](docs/contributing/local-database-snapshot.md), merges
+`upstream/main` (or `origin/main` when there is no `upstream` remote) into your
+branch, and runs the three commands above. It changes nothing when the merge has
+a conflict or when agents are at work. Use `make dev.server.stop` to stop only
+the server.
+
 Billing stays enabled in local development. With `APP_ENV=development`,
 owner setup gives the Demo organization a manual Business plan and $1,000
 in development credit. This uses local billing records and does not create

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
 # Hot-reload stack for local development (run via `make dev.server`).
+# With the argument `stop`, stop the stack (run via `make dev.server.stop`).
 # Install JS deps with `make dev.setup` first so Vite can start quickly.
 #
 set -euo pipefail
@@ -26,6 +27,10 @@ stop_watchers
 # scripts/dev-container.sh starts this script again when the container restarts
 # and the marker exists. Ctrl-C means that the stack must stay stopped.
 marker=/var/tmp/superplane-dev-server
+if [ "${1:-}" = stop ]; then
+  rm -f "$marker"
+  exit 0
+fi
 touch "$marker"
 trap 'rm -f "$marker"; stop_watchers; exit 130' INT
 
