@@ -38,6 +38,8 @@ type Config struct {
 	Memory    string
 	CPUs      float64
 	PidsLimit int
+	// DropPrivileges removes all Linux capabilities and blocks setuid programs.
+	DropPrivileges bool
 }
 
 type commandRunner interface {
@@ -230,6 +232,9 @@ func (p *Provider) Create(
 	}
 	if p.config.PidsLimit > 0 {
 		args = append(args, "--pids-limit", strconv.Itoa(p.config.PidsLimit))
+	}
+	if p.config.DropPrivileges {
+		args = append(args, "--cap-drop", "ALL", "--security-opt", "no-new-privileges")
 	}
 	if p.config.User != "" {
 		args = append(args, "--user", p.config.User)

@@ -177,6 +177,8 @@ type Docker struct {
 	Memory       string   `json:"memory"`
 	CPUs         float64  `json:"cpus"`
 	PidsLimit    int      `json:"pidsLimit"`
+
+	DropPrivileges bool `json:"dropPrivileges"`
 }
 
 type Daytona struct {

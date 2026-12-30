@@ -340,6 +340,7 @@ func buildProvider(
 			Memory:         fleet.Docker.Memory,
 			CPUs:           fleet.Docker.CPUs,
 			PidsLimit:      fleet.Docker.PidsLimit,
+			DropPrivileges: fleet.Docker.DropPrivileges,
 		}, log)
 		return resourceProvider, emptyArtifactResolver{},
 			fleet.Docker.Architecture, err

@@ -311,6 +311,7 @@ Docker fleets can also configure the container process:
 | `docker.memory` | Limit the memory of each runner, for example `4g`. An empty value sets no limit. |
 | `docker.cpus` | Limit the CPUs of each runner, for example `2.5`. Zero sets no limit. |
 | `docker.pidsLimit` | Limit the processes of each runner. Zero sets no limit. |
+| `docker.dropPrivileges` | Set `true` to remove all Linux capabilities and to block programs that get more rights, for example `sudo`. Do not use it with an entrypoint that changes the user, such as `setpriv`. |
 
 Set `docker.memory` when several runners share one host. Without a limit, one
 task can use all memory, and the host can then stop the database or another

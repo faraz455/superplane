@@ -24,6 +24,8 @@ fleets:
       memory: 4g
       cpus: 4
       pidsLimit: 4096
+      # Agents run as a normal user and need no rights of the root user.
+      dropPrivileges: true
       # Docker Desktop always adds this name for the computer. Agents must not
       # find the services of the computer with it.
       extraHosts:

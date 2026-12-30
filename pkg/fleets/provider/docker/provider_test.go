@@ -260,6 +260,7 @@ func TestProviderCreatesRunnerWithProcessOptions(t *testing.T) {
 		Memory:         "4g",
 		CPUs:           2.5,
 		PidsLimit:      4096,
+		DropPrivileges: true,
 	}, commands, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -284,7 +285,7 @@ func TestProviderCreatesRunnerWithProcessOptions(t *testing.T) {
 	if !slices.Contains(options, "--init") {
 		t.Fatalf("init missing from Docker options: %#v", options)
 	}
-	for flag, want := range map[string]string{"--user": "1000:1000", "--entrypoint": "/bin/sh", "--memory": "4g", "--cpus": "2.5", "--pids-limit": "4096"} {
+	for flag, want := range map[string]string{"--user": "1000:1000", "--entrypoint": "/bin/sh", "--memory": "4g", "--cpus": "2.5", "--pids-limit": "4096", "--cap-drop": "ALL", "--security-opt": "no-new-privileges"} {
 		index := slices.Index(options, flag)
 		if index < 0 || index+1 >= len(options) || options[index+1] != want {
 			t.Fatalf("Docker option %s: %#v", flag, options)

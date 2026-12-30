@@ -308,6 +308,7 @@ fleets:
       memory: 4G
       cpus: 2.5
       pidsLimit: 4096
+      dropPrivileges: true
 `
 
 	for _, extension := range []string{".yml", ".yaml"} {
@@ -327,7 +328,7 @@ fleets:
 				[]string{"/usr/bin/setpriv", "--reuid=node", "--regid=node", "--init-groups", "/usr/local/bin/runner"}) {
 				t.Fatalf("Docker process options = %#v", docker)
 			}
-			if docker.Memory != "4g" || docker.CPUs != 2.5 || docker.PidsLimit != 4096 {
+			if docker.Memory != "4g" || docker.CPUs != 2.5 || docker.PidsLimit != 4096 || !docker.DropPrivileges {
 				t.Fatalf("Docker limits = %#v", docker)
 			}
 			if config.ReconciliationInterval() != 2*time.Second {
@@ -367,7 +368,7 @@ func TestLocalConfigurationLimitsRunners(t *testing.T) {
 		t.Fatal(err)
 	}
 	fleet := config.Fleets[0]
-	if fleet.MaxCapacity <= 0 || !fleet.Docker.Init || fleet.Docker.Memory == "" || fleet.Docker.PidsLimit == 0 {
+	if fleet.MaxCapacity <= 0 || !fleet.Docker.Init || fleet.Docker.Memory == "" || fleet.Docker.PidsLimit == 0 || !fleet.Docker.DropPrivileges {
 		t.Fatalf("local fleet = %#v", fleet)
 	}
 }
