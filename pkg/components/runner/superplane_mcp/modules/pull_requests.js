@@ -154,7 +154,7 @@ async function freshGitToken(client) {
 function withRetryAdvice(error) {
   const status = Number(error && error.status);
   if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
-    error.message = `${error.message} ${NO_RETRY}`;
+    error.message = `${error.message.replace(/\.?$/, ".")} ${NO_RETRY}`;
   }
   return error;
 }

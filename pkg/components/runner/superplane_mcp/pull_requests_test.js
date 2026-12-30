@@ -258,10 +258,10 @@ test("checkPublished needs a current pull request for every changed repository",
   const refused = Object.assign(new Error("GitHub rejected the pull request: Resource not accessible"), { status: 403 });
   await assert.rejects(
     call("open_pull_request", { title: "Change" }, { env, request: async () => { throw refused; } }),
-    /Resource not accessible A retry will not help/,
+    /Resource not accessible\. A retry will not help/,
   );
   await call("open_pull_request", { title: "Change web", directory: "context/acme/web" }, client);
-  await assert.rejects(checkPublished(client), /^Error: repo: GitHub rejected the pull request: Resource not accessible A retry will not help/);
+  await assert.rejects(checkPublished(client), /^Error: repo: GitHub rejected the pull request: Resource not accessible\. A retry will not help/);
 
   await call("open_pull_request", { title: "Change" }, client);
   assert.deepEqual(await checkPublished(client), { published: ["repo", "context/acme/web"] });
