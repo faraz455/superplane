@@ -205,6 +205,7 @@ Further reading:
 - E2E test authoring: [docs/contributing/e2e-tests.md](docs/contributing/e2e-tests.md)
 - Dev server profiling: [docs/contributing/profiling.md](docs/contributing/profiling.md)
 - New components/triggers: [docs/contributing/component-implementations.md](docs/contributing/component-implementations.md)
+- Task line, gates, and agent prompts: [docs/contributing/task-flow.md](docs/contributing/task-flow.md)
 - Component design & quality: [docs/contributing/component-design.md](docs/contributing/component-design.md)
 - UI component workflow: [web_src/AGENTS.md](web_src/AGENTS.md)
 

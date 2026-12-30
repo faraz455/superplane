@@ -195,6 +195,7 @@ sign-off, and the review process.
 
 - **[Opening PRs for integrations](docs/contributing/integration-prs.md)** — Checklist for opening and submitting integration PRs (title, description, video, frontend/backend/docs, CI, DCO)
 - **[Component Implementation](docs/contributing/component-implementations.md)** — Step-by-step instructions for creating new components or triggers
+- **[Task flow](docs/contributing/task-flow.md)** — How a task becomes a pull request: stages, gates, ends, and recovery
 - **[Templates](docs/contributing/templates.md)** — Guide for creating and adding new workflow templates
 - **[Integrations Board](https://github.com/orgs/superplanehq/projects/2/views/17)** — View all integration-related work on the SuperPlane Board
 - **[Integration bounties](docs/contributing/bounties.md)** — How to claim, work on, and get paid for bounties via BountyHub; review and dispute process
