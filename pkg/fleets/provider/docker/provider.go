@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +34,10 @@ type Config struct {
 	Init           bool
 	User           string
 	Entrypoint     []string
+	// Memory uses the Docker syntax, for example 4g. Empty or zero values set no limit.
+	Memory    string
+	CPUs      float64
+	PidsLimit int
 }
 
 type commandRunner interface {
@@ -215,6 +220,15 @@ func (p *Provider) Create(
 	}
 	if p.config.Init {
 		args = append(args, "--init")
+	}
+	if p.config.Memory != "" {
+		args = append(args, "--memory", p.config.Memory)
+	}
+	if p.config.CPUs > 0 {
+		args = append(args, "--cpus", strconv.FormatFloat(p.config.CPUs, 'f', -1, 64))
+	}
+	if p.config.PidsLimit > 0 {
+		args = append(args, "--pids-limit", strconv.Itoa(p.config.PidsLimit))
 	}
 	if p.config.User != "" {
 		args = append(args, "--user", p.config.User)

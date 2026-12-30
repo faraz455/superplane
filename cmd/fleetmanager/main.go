@@ -337,6 +337,9 @@ func buildProvider(
 			Init:           fleet.Docker.Init,
 			User:           fleet.Docker.User,
 			Entrypoint:     fleet.Docker.Entrypoint,
+			Memory:         fleet.Docker.Memory,
+			CPUs:           fleet.Docker.CPUs,
+			PidsLimit:      fleet.Docker.PidsLimit,
 		}, log)
 		return resourceProvider, emptyArtifactResolver{},
 			fleet.Docker.Architecture, err

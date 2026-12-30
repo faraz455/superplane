@@ -308,6 +308,13 @@ Docker fleets can also configure the container process:
 | `docker.init` | Set `true` to add Docker's init process for signal forwarding and child process cleanup. |
 | `docker.user` | Override the image user with a username, UID, or `UID:GID`. An empty value keeps the image user. |
 | `docker.entrypoint` | Override the entrypoint with an executable and its arguments. An empty list keeps the image entrypoint. |
+| `docker.memory` | Limit the memory of each runner, for example `4g`. An empty value sets no limit. |
+| `docker.cpus` | Limit the CPUs of each runner, for example `2.5`. Zero sets no limit. |
+| `docker.pidsLimit` | Limit the processes of each runner. Zero sets no limit. |
+
+Set `docker.memory` when several runners share one host. Without a limit, one
+task can use all memory, and the host can then stop the database or another
+runner. `spec` only describes a fleet. It does not limit a container.
 
 Fleet Manager passes each entrypoint item as a separate argument. It appends
 the runner's `--url` and `--registration-token-file` arguments after the configured

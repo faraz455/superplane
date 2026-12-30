@@ -162,6 +162,8 @@ type GCP struct {
 	Labels              map[string]string `json:"labels"`
 }
 
+var dockerMemoryPattern = regexp.MustCompile(`^[1-9][0-9]*[bkmg]?$`)
+
 type Docker struct {
 	Image        string   `json:"image"`
 	Architecture string   `json:"architecture"`
@@ -172,6 +174,9 @@ type Docker struct {
 	Init         bool     `json:"init"`
 	User         string   `json:"user"`
 	Entrypoint   []string `json:"entrypoint"`
+	Memory       string   `json:"memory"`
+	CPUs         float64  `json:"cpus"`
+	PidsLimit    int      `json:"pidsLimit"`
 }
 
 type Daytona struct {
@@ -331,6 +336,7 @@ func (c *Config) applyDefaults() {
 		fleet.Docker.Volumes = nonEmpty(fleet.Docker.Volumes)
 		fleet.Docker.ExtraHosts = nonEmpty(fleet.Docker.ExtraHosts)
 		fleet.Docker.User = strings.TrimSpace(fleet.Docker.User)
+		fleet.Docker.Memory = strings.ToLower(strings.TrimSpace(fleet.Docker.Memory))
 	}
 }
 
@@ -444,6 +450,12 @@ func (c *Config) validate() error {
 				"%s.docker.architecture must be amd64 or arm64",
 				prefix,
 			)
+		case fleet.Provider == ProviderDocker &&
+			fleet.Docker.Memory != "" && !dockerMemoryPattern.MatchString(fleet.Docker.Memory):
+			return fmt.Errorf("%s.docker.memory must be a Docker memory size such as 4g", prefix)
+		case fleet.Provider == ProviderDocker &&
+			(fleet.Docker.CPUs < 0 || fleet.Docker.PidsLimit < 0):
+			return fmt.Errorf("%s.docker.cpus and pidsLimit must not be negative", prefix)
 		case fleet.Provider == ProviderDocker:
 			break
 		case fleet.Provider == ProviderAzure &&

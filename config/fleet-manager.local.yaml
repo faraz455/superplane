@@ -9,11 +9,19 @@ http:
 fleets:
   - id: e1-large-amd64
     provider: docker
-    maxCapacity: 10
+    # Three runners at their memory limit use about all memory of a small
+    # Docker host. A planning chat that waits for an answer uses little.
+    maxCapacity: 4
     docker:
       image: superplane-runner-local:dev
       architecture: amd64
       runnerApiUrl: http://app:8000
       network: superplane_default
+      # Without an init process, a stopped test server stays a zombie process.
+      init: true
+      # One task can run a test database and a build at the same time.
+      memory: 4g
+      cpus: 4
+      pidsLimit: 4096
       extraHosts:
         - host.docker.internal:host-gateway

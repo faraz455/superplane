@@ -151,7 +151,7 @@ func TestProviderLifecycle(t *testing.T) {
 	if strings.Contains(createArgs, "--tag ") {
 		t.Fatalf("create args pass an unsupported flag to older runners: %q", createArgs)
 	}
-	for _, option := range []string{"--init", "--user", "--entrypoint"} {
+	for _, option := range []string{"--init", "--user", "--entrypoint", "--memory", "--cpus", "--pids-limit"} {
 		if slices.Contains(commands.calls[1].args, option) {
 			t.Fatalf("default runner unexpectedly overrides %s: %#v", option, commands.calls[1].args)
 		}
@@ -257,6 +257,9 @@ func TestProviderCreatesRunnerWithProcessOptions(t *testing.T) {
 		Init:           true,
 		User:           "1000:1000",
 		Entrypoint:     []string{"/bin/sh", "-c", `exec /usr/local/bin/runner "$@"`, "", "argument with spaces"},
+		Memory:         "4g",
+		CPUs:           2.5,
+		PidsLimit:      4096,
 	}, commands, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -281,7 +284,7 @@ func TestProviderCreatesRunnerWithProcessOptions(t *testing.T) {
 	if !slices.Contains(options, "--init") {
 		t.Fatalf("init missing from Docker options: %#v", options)
 	}
-	for flag, want := range map[string]string{"--user": "1000:1000", "--entrypoint": "/bin/sh"} {
+	for flag, want := range map[string]string{"--user": "1000:1000", "--entrypoint": "/bin/sh", "--memory": "4g", "--cpus": "2.5", "--pids-limit": "4096"} {
 		index := slices.Index(options, flag)
 		if index < 0 || index+1 >= len(options) || options[index+1] != want {
 			t.Fatalf("Docker option %s: %#v", flag, options)

@@ -305,6 +305,9 @@ fleets:
       init: true
       user: "0:0"
       entrypoint: ["/usr/bin/setpriv", "--reuid=node", "--regid=node", "--init-groups", "/usr/local/bin/runner"]
+      memory: 4G
+      cpus: 2.5
+      pidsLimit: 4096
 `
 
 	for _, extension := range []string{".yml", ".yaml"} {
@@ -324,6 +327,9 @@ fleets:
 				[]string{"/usr/bin/setpriv", "--reuid=node", "--regid=node", "--init-groups", "/usr/local/bin/runner"}) {
 				t.Fatalf("Docker process options = %#v", docker)
 			}
+			if docker.Memory != "4g" || docker.CPUs != 2.5 || docker.PidsLimit != 4096 {
+				t.Fatalf("Docker limits = %#v", docker)
+			}
 			if config.ReconciliationInterval() != 2*time.Second {
 				t.Fatalf(
 					"reconciliation interval = %s",
@@ -331,6 +337,38 @@ fleets:
 				)
 			}
 		})
+	}
+}
+
+func TestLoadRejectsInvalidDockerLimits(t *testing.T) {
+	for _, limit := range []string{"memory: lots", "memory: 0", "cpus: -1", "pidsLimit: -1"} {
+		body := `
+id: fleet-manager
+superplaneUrl: http://app:8000
+installationAdminToken: token
+fleets:
+  - id: local
+    provider: docker
+    docker:
+      image: runner:dev
+      architecture: amd64
+      ` + limit + "\n"
+		if _, err := Load(writeConfigWithExtension(t, body, ".yaml")); err == nil || !strings.Contains(err.Error(), "docker.") {
+			t.Fatalf("%s: %v", limit, err)
+		}
+	}
+}
+
+// The local setup shares one small Docker host with the database.
+func TestLocalConfigurationLimitsRunners(t *testing.T) {
+	t.Setenv(installationTokenEnvironment, "token")
+	config, err := Load("../../../config/fleet-manager.local.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fleet := config.Fleets[0]
+	if fleet.MaxCapacity <= 0 || !fleet.Docker.Init || fleet.Docker.Memory == "" || fleet.Docker.PidsLimit == 0 {
+		t.Fatalf("local fleet = %#v", fleet)
 	}
 }
 
