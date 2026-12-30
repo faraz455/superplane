@@ -302,5 +302,6 @@ const githubTools = [
 module.exports = {
   tools: [OPEN_PULL_REQUEST, LIST_PULL_REQUESTS, ...githubTools],
   openPullRequest,
+  workspaceRoot,
   stop: stopGitCommands,
 };

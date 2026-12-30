@@ -17,6 +17,7 @@ const MODULES = [
   require("./modules/evidence"),
   require("./modules/merge"),
   require("./modules/pull_requests"),
+  require("./modules/verification"),
 ];
 
 function allTools(modules = MODULES) {

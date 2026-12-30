@@ -6,6 +6,7 @@ const path = require("node:path");
 const { createClient } = require("./superplane_mcp/client");
 const registry = require("./superplane_mcp/registry");
 const integrations = require("./superplane_mcp/modules/integrations");
+const { checkVerification } = require("./superplane_mcp/modules/verification");
 
 const labelFlags = ["name", "title", "key"];
 const labelAlias = { name: "title" };
@@ -104,6 +105,23 @@ const COMMANDS = [
     required: ["reason", "attempts"],
     tool: "report_visual_evidence_unavailable",
     prepare: evidenceUnavailableInput,
+  },
+  {
+    words: ["task", "verification", "report"],
+    usage: "superplane task verification report --file PATH",
+    flags: ["file"],
+    required: ["file"],
+    tool: "report_verification",
+    prepare: (input) => readJSON(input.file),
+    line: (result) => result.summary,
+  },
+  {
+    // Only for a step that runs after the agent, so agents get no tool for it.
+    words: ["task", "verification", "check"],
+    usage: "superplane task verification check",
+    flags: [],
+    run: (_input, client) => checkVerification(client.env),
+    line: (result) => result.summary,
   },
   {
     words: ["task", "artifact", "list"],

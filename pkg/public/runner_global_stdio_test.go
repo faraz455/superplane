@@ -44,7 +44,7 @@ func TestGlobalRunnerToolsOverStdio(t *testing.T) {
 	env := runner.AttachRunnerEnv(ctx, nil, 60)
 	mcp := startGlobalMCP(t, server, runnerTokenFrom(env), runner.AppendGlobalMCP(env, nil))
 
-	assert.ElementsMatch(t, globalRunnerToolsWith("list_task_labels", "update_task_labels", "open_pull_request", "list_pull_requests", "move_task"), mcp.toolNames())
+	assert.ElementsMatch(t, globalRunnerToolsWith("list_task_labels", "update_task_labels", "open_pull_request", "list_pull_requests", "report_verification", "move_task"), mcp.toolNames())
 
 	members := mcp.call("list_members", map[string]any{})["members"].([]any)
 	assert.Contains(t, fieldValues(members, "user_id"), member.ID.String())
@@ -111,6 +111,19 @@ func TestGlobalRunnerToolsOverStdio(t *testing.T) {
 	stored, err := order.ListArtifacts(db)
 	require.NoError(t, err)
 	assert.Len(t, stored, 2)
+
+	verified := mcp.call("report_verification", map[string]any{"results": []map[string]any{
+		{"requirement": "Login works", "check": "Restarted MySQL and logged in", "result": "passed", "evidence": "HTTP 200"},
+		{"requirement": "No slowdown", "check": "Load test", "result": "not_verified", "evidence": "Not run", "reason": "No load tool."},
+	}})
+	assert.Equal(t, "1 of 2 requirements passed, 1 not verified.", verified["summary"])
+	verification := mcp.call("get_artifact", map[string]any{"key": "verification"})
+	assert.Contains(t, verification["body"], "| Login works | ✅ Passed | Restarted MySQL and logged in | HTTP 200 |")
+	checks, err = order.ListChecks(db)
+	require.NoError(t, err)
+	require.Len(t, checks, 1)
+	assert.Equal(t, "verification", checks[0].Key)
+	assert.Equal(t, models.FactoryWorkOrderCheckLevelCaution, checks[0].Level)
 
 	closed := mcp.call("close_task", map[string]any{"result": "rejected"})
 	assert.Equal(t, models.FactoryWorkOrderStateClosed, closed["state"])

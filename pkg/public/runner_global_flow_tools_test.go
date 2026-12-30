@@ -285,7 +285,7 @@ func TestRunnerGlobalArtifactUpload(t *testing.T) {
 	require.True(t, runner.HasVisualEvidence(env))
 	token := runnerTokenFrom(runner.AttachRunnerEnv(ctx, env, 60))
 	require.NotEmpty(t, token)
-	assert.ElementsMatch(t, globalRunnerToolsWith("report_visual_evidence_unavailable", "open_pull_request", "list_pull_requests", "move_task"), listRunnerTools(t, server, token))
+	assert.ElementsMatch(t, globalRunnerToolsWith("report_visual_evidence_unavailable", "open_pull_request", "list_pull_requests", "report_verification", "move_task"), listRunnerTools(t, server, token))
 
 	png := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 16)...)
 	rec := postRunnerArtifactFile(t, server, token, png)
@@ -325,7 +325,7 @@ func TestRunnerGlobalArtifactLink(t *testing.T) {
 		{Name: runner.EnvSuperplanePublishLinks, Value: "yes"},
 	}, 60))
 	require.NotEmpty(t, token)
-	assert.ElementsMatch(t, globalRunnerToolsWith("open_pull_request", "list_pull_requests", "move_task"), listRunnerTools(t, server, token))
+	assert.ElementsMatch(t, globalRunnerToolsWith("open_pull_request", "list_pull_requests", "report_verification", "move_task"), listRunnerTools(t, server, token))
 	const secret = "fixture-opaque-artifact-value"
 	token = bindPublicationTask(t, r, token, api.TaskPayload{
 		Environment: []api.EnvironmentVariable{{Name: "EXAMPLE_API_KEY", Value: secret}},
