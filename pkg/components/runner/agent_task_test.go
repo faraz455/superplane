@@ -559,7 +559,7 @@ func TestBuildAgentTaskPreviewOmitsDispatchOnlyImaginedLimit(t *testing.T) {
 
 	original := "Stop after 20 minutes. Token budget is 10000."
 	steps := []AgentStep{{Name: "Implement", Type: AgentStepPrompt, Prompt: &original}}
-	dispatched := appendImaginedLimitPrompt(steps)
+	dispatched := appendImaginedLimitPrompt(steps, "")
 
 	commands, files := BuildAgentTask(AgentTaskInput{
 		PrepareName:     "Prepare",

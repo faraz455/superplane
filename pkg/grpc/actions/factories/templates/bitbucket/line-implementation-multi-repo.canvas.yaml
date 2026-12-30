@@ -98,7 +98,7 @@ spec:
               4/ For UI work, implement and wire the change into the production page or component.
               5/ A Storybook story, preview, or fixture does not replace the product implementation unless the task explicitly requests a prototype.
               6/ SuperPlane sets the Git identity and adds the required Signed-off-by trailer automatically. Do not remove or override the automatic sign-off. Do not change the Git identity or manually add Co-authored-by or Signed-off-by trailers. Do not bypass the Git wrapper, repository hooks, or push verification. If a hook fails, fix the cause or report the blocker.
-              7/ Do not invent a token budget, a time budget, a step limit, or a remaining context size. The application does not set one unless the task text sets one. Do not stop early, skip work, or change the setup because of an imagined limit. If the task text sets a limit, follow that limit.
+              7/ Do not invent a token budget, a step limit, or a remaining context size. The application does not set one unless the task text sets one. Do not stop early, skip work, or change the setup because of an imagined limit. If the task text or this step sets a limit, follow that limit.
               8/ No person reads your replies during the run, and no person can answer a question. Do not ask for approval or stop to wait for input. When the task is not clear, choose the most reasonable interpretation, complete the work, and state your assumptions later in the pull request description.
 
               Testing and verification:

@@ -100,6 +100,7 @@ func TestAppendFactoryImaginedLimitPromptAddsInstructionToEachPromptStep(t *test
 		OrganizationID: r.Organization.ID.String(),
 		WorkflowID:     canvas.ID.String(),
 		RunID:          uuid.New(),
+		Configuration:  map[string]any{"executionTimeoutSeconds": 5400},
 	}, steps)
 
 	assert.Equal(t, command, *got[0].Command)
@@ -111,6 +112,10 @@ func TestAppendFactoryImaginedLimitPromptAddsInstructionToEachPromptStep(t *test
 	assert.Contains(t, *got[2].Prompt, runner.FactoryImaginedLimitPrompt)
 	assert.Equal(t, 1, strings.Count(*got[1].Prompt, runner.FactoryImaginedLimitPrompt))
 	assert.Equal(t, 1, strings.Count(*got[3].Prompt, runner.FactoryImaginedLimitPrompt))
+
+	for _, step := range got[1:] {
+		assert.Contains(t, *step.Prompt, "The run stops 90 minutes after its start.")
+	}
 
 	again := runner.AppendFactoryImaginedLimitPrompt(core.ExecutionContext{
 		OrganizationID: r.Organization.ID.String(),
