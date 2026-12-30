@@ -3,11 +3,20 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
 
-import type { FactoriesFactoryPullRequest, FactoriesFactoryPullRequestMergeability } from "@/api-client";
+import type {
+  FactoriesFactoryPrFeedbackHandler,
+  FactoriesFactoryPullRequest,
+  FactoriesFactoryPullRequestMergeability,
+} from "@/api-client";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 const mergeability = { current: undefined as FactoriesFactoryPullRequestMergeability | undefined };
 const experimentalFeatureHas = { current: (_id: string) => true };
+const feedbackHandlers = { current: [] as FactoriesFactoryPrFeedbackHandler[] };
+
+vi.mock("@/hooks/useFactoryPRFeedbackData", () => ({
+  useFactoryPRFeedbackHandlers: () => ({ data: feedbackHandlers.current }),
+}));
 
 vi.mock("@/hooks/useFactoryPullRequestMergeability", () => ({
   useFactoryPullRequestMergeability: () => ({ data: mergeability.current }),
@@ -65,6 +74,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   experimentalFeatureHas.current = () => true;
+  feedbackHandlers.current = [];
   mergeability.current = {
     canMerge: true,
     allowedMethods: ["MERGE_METHOD_SQUASH", "MERGE_METHOD_MERGE"],
@@ -99,6 +109,28 @@ describe("SplitRunAttentionNote for a pull request", () => {
     expect(within(note).queryByRole("list")).not.toBeInTheDocument();
     expect(note).not.toHaveTextContent("Waiting for user review");
     expect(note).toHaveTextContent("This task closes when the pull request is merged or closed.");
+  });
+
+  it("says how to ask for changes when an automation reads the comments", () => {
+    feedbackHandlers.current = [
+      {
+        id: "comments",
+        source: "SOURCE_PULL_REQUEST_DISCUSSION",
+        healthy: true,
+        settings: { discussion: { mention: "@superplaneagent" } },
+      },
+    ];
+    renderNote({ compact: true, pullRequests: [GITHUB_PR] });
+
+    expect(screen.getByTestId("split-run-attention-note")).toHaveTextContent(
+      "To ask for changes, comment on the pull request and mention @superplaneagent.",
+    );
+  });
+
+  it("does not promise a run when no automation reads the comments", () => {
+    renderNote({ compact: true, pullRequests: [GITHUB_PR] });
+
+    expect(screen.queryByTestId("split-run-change-request-hint")).not.toBeInTheDocument();
   });
 
   it("makes the pull request link the one large call to action", () => {

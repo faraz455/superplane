@@ -32,7 +32,7 @@ export function MultiPullRequestReviewNote({
   const copy = multiplePullRequestReviewCopy(pullRequests.length, useContext(VerificationGapContext) !== undefined);
   return (
     <div className={STAGE_REVIEW_CARD} data-testid="split-run-attention-note" data-variant="pull-request">
-      <ReviewNoteCopy copy={copy} />
+      <ReviewNoteCopy copy={copy} organizationId={organizationId} factoryId={factoryId} pullRequests={pullRequests} />
       <ul aria-label="Pull requests" className="mt-3 flex flex-col divide-y divide-foreground/10">
         {pullRequests.map((pullRequest, index) => (
           <li key={pullRequest.id ?? pullRequest.url ?? index} className="py-2.5 first:pt-0 last:pb-0">

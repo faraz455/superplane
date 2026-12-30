@@ -180,7 +180,12 @@ function CompactPullRequestReviewNote({
   return (
     <div className={STAGE_REVIEW_CARD} data-testid="split-run-attention-note" data-variant="pull-request">
       <div className="min-w-0">
-        <ReviewNoteCopy copy={copy} />
+        <ReviewNoteCopy
+          copy={copy}
+          organizationId={organizationId}
+          factoryId={factoryId}
+          pullRequests={trackedPullRequest ? [trackedPullRequest] : []}
+        />
         <div className="mt-3">
           <ReviewCallToAction
             ctaLabel={ctaLabel}
