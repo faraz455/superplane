@@ -492,6 +492,8 @@ func TestFactoryConfigurationLogicalAgentUpdatesEveryDiscussionBranch(t *testing
 		node.Ref.Component.Name = "runnerClaudeCode"
 		node.Configuration["model"] = model
 		node.Configuration["credentials"] = connections[node.ID]
+		require.NoError(t, db.Model(&models.CanvasNode{}).Where("workflow_id = ? AND node_id = ?", canvas.ID, node.ID).
+			Update("ref", datatypes.NewJSONType(node.Ref)).Error)
 	}
 	require.NoError(t, db.Model(live).Update("nodes", datatypes.NewJSONSlice(live.Nodes)).Error)
 	bundle = f.export(t)

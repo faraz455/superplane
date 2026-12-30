@@ -74,6 +74,10 @@ func TestGitHubFeedbackPushAndResult(t *testing.T) {
 				require.NoError(t, os.WriteFile(filepath.Join(remote, "hooks", "pre-receive"), []byte("#!/bin/sh\nexit 1\n"), 0o755))
 			}
 
+			posted := filepath.Join(taskDir, "posted")
+			completion := filepath.Join(taskDir, "completion.md")
+			require.NoError(t, os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\necho \"$*\" >> \"$SUPERPLANE_TASK_DIR/posted\"\n"), 0o755))
+			require.NoError(t, os.WriteFile(completion, []byte("The filter works now.\n"), 0o644))
 			require.NoError(t, os.WriteFile(filepath.Join(taskDir, "push.sh"), []byte(runnerStepCommand(t, runner, "Commit and Push")), 0o644))
 			push := exec.Command("bash", "-c", agentrunner.WrapAgentStepCommand(`source "$SUPERPLANE_TASK_DIR/push.sh"`))
 			push.Dir, push.Env = work, env
@@ -81,6 +85,7 @@ func TestGitHubFeedbackPushAndResult(t *testing.T) {
 			if testCase.reject {
 				require.Error(t, err, "%s", output)
 				require.Contains(t, string(output), "pre-receive hook declined")
+				require.NoFileExists(t, posted, "a comment must not describe work that is not on the pull request")
 				require.NoFileExists(t, resultFile)
 				require.Equal(t, base, strings.TrimSpace(runGit(t, remote, "rev-parse", "refs/heads/feedback")))
 				return
@@ -89,6 +94,10 @@ func TestGitHubFeedbackPushAndResult(t *testing.T) {
 			head := strings.TrimSpace(runGit(t, work, "rev-parse", "HEAD"))
 			assert.Equal(t, head,
 				strings.TrimSpace(runGit(t, remote, "rev-parse", "refs/heads/feedback")))
+			comment, err := os.ReadFile(posted)
+			require.NoError(t, err)
+			assert.Equal(t, "api --silent repos/acme/app/issues/7/comments -F body=@"+completion+"\n", string(comment))
+			assert.NoFileExists(t, completion, "a repeated step does not post again")
 			if publishCheck {
 				result, err := os.ReadFile(resultFile)
 				require.NoError(t, err)
