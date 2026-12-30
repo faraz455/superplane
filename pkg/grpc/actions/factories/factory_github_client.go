@@ -80,3 +80,20 @@ func githubIntegrationClient(db *gorm.DB, deps IntakeDependencies, factory *mode
 	}
 	return client, nil
 }
+
+// FreshGitHubToken creates a new token of the GitHub connection of the
+// workspace. It has the same rights as the token that a run gets at its start.
+func FreshGitHubToken(db *gorm.DB, deps IntakeDependencies, factory *models.Factory) (string, error) {
+	if deps.Registry == nil || deps.Encryptor == nil {
+		return "", ErrTaskPullRequestGitHubNotConnected
+	}
+	integration, err := findFactoryVCSIntegration(db, factory, models.ProviderGitHub, ErrTaskPullRequestGitHubNotConnected)
+	if err != nil {
+		return "", err
+	}
+	secrets, err := contexts.NewSecretsContext(db, deps.Registry, factory.OrganizationID, deps.Encryptor).GetIntegrationSecrets(integration.InstallationName)
+	if err != nil {
+		return "", factoryVCSSetupError(ErrTaskPullRequestGitHubNotConnected, err)
+	}
+	return string(secrets.Values["GITHUB_TOKEN"]), nil
+}

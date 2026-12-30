@@ -254,6 +254,10 @@ func TestRunnerTaskPullRequests(t *testing.T) {
 	readOnly := runnerTokenWithScopes(t, token, runner.ScopePullRequestsRead)
 	rec = runnerRequest(t, server, http.MethodGet, readOnly, "/api/v1/runner/task/pull-requests/access", "")
 	assert.Equal(t, http.StatusForbidden, rec.Code)
+	rec = runnerRequest(t, server, http.MethodPost, readOnly, "/api/v1/runner/task/git-token", "")
+	assert.Equal(t, http.StatusForbidden, rec.Code, "a run that cannot push gets no new token")
+	rec = runnerRequest(t, server, http.MethodPost, token, "/api/v1/runner/task/git-token", "")
+	assert.Equal(t, http.StatusConflict, rec.Code, "the workspace has no GitHub connection")
 	rec = runnerRequest(t, server, http.MethodPost, readOnly, "/api/v1/runner/task/pull-requests",
 		`{"repository":"acme/api","head":"feature","base":"main","title":"Change"}`)
 	assert.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())

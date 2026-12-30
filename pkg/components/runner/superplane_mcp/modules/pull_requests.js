@@ -81,7 +81,10 @@ function stopGitCommands() {
 }
 
 async function gitOutput(directory, args, env, timeoutMs) {
-  const result = await git(directory, args, env, timeoutMs);
+  return checkedOutput(args, await git(directory, args, env, timeoutMs));
+}
+
+function checkedOutput(args, result) {
   if (result.status === 0) return result.stdout;
   if (AUTHENTICATION_FAILURE.test(result.stderr)) {
     throw new SuperPlaneError("provider_error",
@@ -89,6 +92,35 @@ async function gitOutput(directory, args, env, timeoutMs) {
     );
   }
   throw new SuperPlaneError("provider_error", `git ${args.join(" ")} failed: ${result.stderr || `exit ${result.status}`}`);
+}
+
+// push tries again with a new token when the Git host refuses the sign-in. The
+// token of a run is valid for one hour, and a run can take longer.
+async function push(directory, client, timeoutMs) {
+  const args = ["push", "-u", "origin", "HEAD"];
+  const first = await git(directory, args, client.env, timeoutMs);
+  if (first.status !== 0 && AUTHENTICATION_FAILURE.test(first.stderr)) {
+    const token = await freshGitToken(client);
+    if (token) return gitOutput(directory, args, { ...client.env, ...token }, timeoutMs);
+  }
+  return checkedOutput(args, first);
+}
+
+// freshGitToken is null when SuperPlane has no other token, for example for
+// Bitbucket. The push then fails with its first error.
+async function freshGitToken(client) {
+  if (!client.env.GITHUB_TOKEN) return null;
+  try {
+    const { token } = await client.request("POST", "/api/v1/runner/task/git-token");
+    if (!token) return null;
+    return {
+      GITHUB_TOKEN: token,
+      GH_TOKEN: token,
+      ...(client.env.GH_ENTERPRISE_TOKEN ? { GH_ENTERPRISE_TOKEN: token } : {}),
+    };
+  } catch (_error) {
+    return null;
+  }
 }
 
 // A rejected request does not change on retry. Server errors and timeouts can.
@@ -242,7 +274,7 @@ async function publishPullRequest(input, { directory, primary }, client, timeout
   await ensureRemoteBase(directory, base, env, timeouts);
   const ahead = Number(await gitOutput(directory, ["rev-list", "--count", `origin/${base}..HEAD`], env, timeouts.local));
   if (!ahead) throw new Error(`${head} has no commits ahead of ${base}`);
-  await gitOutput(directory, ["push", "-u", "origin", "HEAD"], env, timeouts.push);
+  await push(directory, client, timeouts.push);
   const repository = await remoteRepository(directory, env, timeouts);
 
   try {
@@ -333,7 +365,7 @@ async function saveBranch(requested, client, timeouts) {
   const { directory, primary } = repositoryDirectory({ directory: requested }, env);
   const { branch, base, ahead } = await newCommits(directory, primary, env, timeouts);
   if (!ahead || !branch || branch === base) return "";
-  await gitOutput(directory, ["push", "-u", "origin", "HEAD"], env, timeouts.push);
+  await push(directory, client, timeouts.push);
   const repository = await remoteRepository(directory, env, timeouts);
   await client.request("POST", "/api/v1/runner/task/branches", { repository, branch });
   return branch;

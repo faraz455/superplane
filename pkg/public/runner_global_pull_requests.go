@@ -117,6 +117,22 @@ func (s *Server) handleRunnerSavePushedBranch(w http.ResponseWriter, r *http.Req
 	_ = writeJSON(w, http.StatusOK, map[string]any{"saved": true})
 }
 
+// handleRunnerFreshGitToken gives a task that can push a new GitHub token,
+// because the first one is valid for one hour only.
+func (s *Server) handleRunnerFreshGitToken(w http.ResponseWriter, r *http.Request) {
+	target, ok := s.runnerOwnerTarget(runneraction.ScopePullRequestsWrite)(w, r)
+	if !ok {
+		return
+	}
+	token, err := factoryactions.FreshGitHubToken(database.DB(r.Context()), s.ownerDeps(), target.factory)
+	if err != nil {
+		writeRunnerPullRequestError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	_ = writeJSON(w, http.StatusOK, map[string]any{"token": token})
+}
+
 // handleRunnerCheckPullRequestAccess answers 403 when the Git host refuses
 // pull requests in the task repository.
 func (s *Server) handleRunnerCheckPullRequestAccess(w http.ResponseWriter, r *http.Request) {

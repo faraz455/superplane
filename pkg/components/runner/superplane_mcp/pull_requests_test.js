@@ -235,6 +235,27 @@ test("open_pull_request fails at once when git has no credential for the remote"
   assert.deepEqual(client.requests, []);
 });
 
+test("open_pull_request pushes again with a new token when the first one expired", async (t) => {
+  const { root, env, checkout } = workspace("repo", { BASE: "main", GITHUB_TOKEN: "expired" });
+  featureCommit(checkout, env);
+  const used = [];
+  await remoteServer(t, checkout, env, (request, response) => {
+    if (request.headers.authorization) used.push(Buffer.from(request.headers.authorization.slice(6), "base64").toString());
+    response.writeHead(401, { "WWW-Authenticate": 'Basic realm="GitHub"' });
+    response.end();
+  });
+  // The helper reads the token from the environment, as gh does.
+  run(checkout, ["config", "credential.helper", '!f() { echo username=x; echo "password=$GITHUB_TOKEN"; }; f'], env);
+  const requests = [];
+  const client = { env, request: async (method, url) => { requests.push(url); return { token: "fresh" }; } };
+
+  await assert.rejects(call("open_pull_request", { title: "Change" }, client), /could not authenticate to the remote/);
+
+  assert.deepEqual([...new Set(used)], ["x:expired", "x:fresh"]);
+  assert.deepEqual(requests, ["/api/v1/runner/task/git-token"], "one new token, and no pull request without a push");
+  assert.ok(!fs.readFileSync(path.join(root, "pull_requests.json"), "utf8").includes("fresh"));
+});
+
 test("open_pull_request stops a push that the remote never answers", async (t) => {
   const { env, checkout } = workspace("repo", { BASE: "main" });
   featureCommit(checkout, env);
