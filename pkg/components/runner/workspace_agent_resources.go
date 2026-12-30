@@ -600,6 +600,9 @@ checkout_github_branch() {
   fi
   git fetch origin "pull/${PR_NUMBER}/head:${PR_HEAD}"
   git checkout "${PR_HEAD}"
+  # The upstream tells open_pull_request that this run may push the branch.
+  git config "branch.${PR_HEAD}.remote" origin
+  git config "branch.${PR_HEAD}.merge" "refs/heads/${PR_HEAD}"
   cd "$_sp_root" || exit 1
 }
 

@@ -188,6 +188,57 @@ test("saveWork pushes the branches that have commits and records them", async ()
   ]);
 });
 
+test("a push never changes a branch that another task made", async () => {
+  const { root, env, origin, checkout } = workspace("repo", { BASE: "main" });
+  const other = path.join(root, "other");
+  run(root, ["clone", origin, other], env);
+  for (const name of ["feature", "feature-2"]) {
+    run(other, ["checkout", "-b", name], env);
+    run(other, ["commit", "--allow-empty", "-m", "work of another task"], env);
+    run(other, ["push", "origin", name], env);
+  }
+  const foreign = run(origin, ["rev-parse", "feature"], env);
+  featureCommit(checkout, env);
+  run(checkout, ["add", "-A"], env);
+  run(checkout, ["commit", "-m", "change"], env);
+  const client = recordingClient(env);
+
+  assert.deepEqual((await saveWork(client)).saved, [{ directory: "repo", branch: "feature-3" }]);
+  assert.equal(run(origin, ["rev-parse", "feature"], env), foreign);
+  assert.equal(run(checkout, ["rev-parse", "--abbrev-ref", "HEAD"], env), "feature-3");
+
+  await openPullRequest({ title: "Change" }, client);
+  assert.deepEqual(client.requests.map(({ body }) => body.branch || body.head), ["feature-3", "feature-3"], "the later push keeps the name");
+});
+
+test("a later attempt continues its saved branch", async () => {
+  const { root, env, origin, checkout } = workspace("repo", { BASE: "main" });
+  featureCommit(checkout, env);
+  await openPullRequest({ title: "Change" }, recordingClient(env));
+  fs.rmSync(checkout, { recursive: true });
+  run(root, ["clone", "--branch", "feature", origin, checkout], env);
+  run(checkout, ["commit", "--allow-empty", "-m", "continue"], env);
+
+  assert.deepEqual((await saveWork(recordingClient(env))).saved, [{ directory: "repo", branch: "feature" }]);
+  assert.equal(run(origin, ["rev-parse", "feature"], env), run(checkout, ["rev-parse", "HEAD"], env));
+});
+
+test("a push updates the branch of a pull request that the checkout fetched", async () => {
+  const { env, origin, checkout } = workspace("repo", { BASE: "main" });
+  featureCommit(checkout, env);
+  await openPullRequest({ title: "Change" }, recordingClient(env));
+  run(checkout, ["checkout", "main"], env);
+  run(checkout, ["branch", "-D", "feature"], env);
+  run(checkout, ["fetch", "origin", "feature:feature"], env);
+  run(checkout, ["checkout", "feature"], env);
+  run(checkout, ["commit", "--allow-empty", "-m", "address feedback"], env);
+  const client = recordingClient(env);
+
+  await openPullRequest({ title: "Change" }, client);
+  assert.equal(client.requests[0].body.head, "feature");
+  assert.equal(run(origin, ["rev-parse", "feature"], env), run(checkout, ["rev-parse", "HEAD"], env));
+});
+
 test("checkPublished needs a current pull request for every changed repository", async () => {
   const { root, env, origin, checkout } = workspace("repo", { BASE: "main" });
   const web = path.join(root, "context", "acme", "web");

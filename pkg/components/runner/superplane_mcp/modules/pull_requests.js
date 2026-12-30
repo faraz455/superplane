@@ -95,16 +95,42 @@ function checkedOutput(args, result) {
   throw new SuperPlaneError("provider_error", `git ${args.join(" ")} failed: ${result.stderr || `exit ${result.status}`}`);
 }
 
-// push tries again with a new token when the Git host refuses the sign-in. The
-// token of a run is valid for one hour, and a run can take longer.
-async function push(directory, client, timeoutMs) {
-  const args = ["push", "-u", "origin", "HEAD"];
+// remoteGit tries again with a new token when the Git host refuses the
+// sign-in. The token of a run is valid for one hour, and a run can take longer.
+async function remoteGit(directory, args, client, timeoutMs) {
   const first = await git(directory, args, client.env, timeoutMs);
   if (first.status !== 0 && AUTHENTICATION_FAILURE.test(first.stderr)) {
     const token = await freshGitToken(client);
     if (token) return gitOutput(directory, args, { ...client.env, ...token }, timeoutMs);
   }
   return checkedOutput(args, first);
+}
+
+/**
+ * pushBranch pushes the checked out branch and returns its name. Two tasks can
+ * choose the same name, and a push must not change the branch of another task.
+ * The remote branch belongs to this checkout when the checkout cloned or pushed
+ * it, so it has an upstream, or when the work contains its last commit. In
+ * other cases, the local branch gets a free name.
+ */
+async function pushBranch(directory, branch, client, timeouts) {
+  const upstream = await git(directory, ["config", "--get", `branch.${branch}.merge`], client.env, timeouts.local);
+  const name = upstream.stdout === `refs/heads/${branch}` ? branch : await freeBranchName(directory, branch, client, timeouts);
+  if (name !== branch) await gitOutput(directory, ["branch", "-m", branch, name], client.env, timeouts.local);
+  await remoteGit(directory, ["push", "-u", "origin", "HEAD"], client, timeouts.push);
+  return name;
+}
+
+async function freeBranchName(directory, branch, client, timeouts) {
+  const ref = `refs/heads/${branch}`;
+  const listed = await remoteGit(directory, ["ls-remote", "origin", ref, `${ref}-*`], client, timeouts.local);
+  const local = await gitOutput(directory, ["for-each-ref", "--format=x\t%(refname)", `${ref}-*`], client.env, timeouts.local);
+  const branches = new Map(`${listed}\n${local}`.split("\n").map((line) => line.split("\t").reverse()));
+  const contained = await git(directory, ["merge-base", "--is-ancestor", branches.get(ref) || "HEAD", "HEAD"], client.env, timeouts.local);
+  if (contained.status === 0) return branch;
+  let name = branch;
+  for (let number = 2; branches.has(`refs/heads/${name}`); number++) name = `${branch}-${number}`;
+  return name;
 }
 
 // freshGitToken is null when SuperPlane has no other token, for example for
@@ -266,16 +292,16 @@ async function openPullRequest(input, client, timeouts = DEFAULT_TIMEOUTS) {
 
 async function publishPullRequest(input, { directory, primary }, client, timeouts) {
   const env = client.env;
-  const head = await gitOutput(directory, ["rev-parse", "--abbrev-ref", "HEAD"], env, timeouts.local);
-  if (!head || head === "HEAD") throw new Error("check out a branch first");
+  const branch = await gitOutput(directory, ["rev-parse", "--abbrev-ref", "HEAD"], env, timeouts.local);
+  if (!branch || branch === "HEAD") throw new Error("check out a branch first");
   const base = await baseBranch(input, directory, primary, env, timeouts);
-  if (head === base) throw new Error(`create a branch first; do not commit on ${base}`);
+  if (branch === base) throw new Error(`create a branch first; do not commit on ${base}`);
 
   await commitLeftovers(directory, env, timeouts);
   await ensureRemoteBase(directory, base, env, timeouts);
   const ahead = Number(await gitOutput(directory, ["rev-list", "--count", `origin/${base}..HEAD`], env, timeouts.local));
-  if (!ahead) throw new Error(`${head} has no commits ahead of ${base}`);
-  await push(directory, client, timeouts.push);
+  if (!ahead) throw new Error(`${branch} has no commits ahead of ${base}`);
+  const head = await pushBranch(directory, branch, client, timeouts);
   const repository = await remoteRepository(directory, env, timeouts);
 
   try {
@@ -366,10 +392,10 @@ async function saveBranch(requested, client, timeouts) {
   const { directory, primary } = repositoryDirectory({ directory: requested }, env);
   const { branch, base, ahead } = await newCommits(directory, primary, env, timeouts);
   if (!ahead || !branch || branch === base) return "";
-  await push(directory, client, timeouts.push);
+  const pushed = await pushBranch(directory, branch, client, timeouts);
   const repository = await remoteRepository(directory, env, timeouts);
-  await client.request("POST", "/api/v1/runner/task/branches", { repository, branch });
-  return branch;
+  await client.request("POST", "/api/v1/runner/task/branches", { repository, branch: pushed });
+  return pushed;
 }
 
 async function listPullRequests(_input, client) {

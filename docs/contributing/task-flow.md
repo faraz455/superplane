@@ -62,6 +62,8 @@ The agent uses `report_outcome` for the third and the fourth end, and
   it.
 - **Work is saved before it can be lost.** Each step that takes long is followed
   by a step that saves its result.
+- **A task pushes only to its own branches.** When another task has the branch
+  name, the branch of this task gets a number.
 - **The implementer does not grade itself.** The verification and the merge
   confidence use a new session.
 - **A result needs evidence.** "Not verified" needs the command that the agent
