@@ -338,8 +338,8 @@ function useCardFooterMeta(automation: ConsoleAutomation, phases: SplitRunPhase[
     const phase = phasesById.get(run.id);
     const recordedTokens = parseWorkOrderMetric(phase?.totalTokens);
     const recordedCents = parseWorkOrderMetric(phase?.costCents);
-    tokens += run.id === stage.id ? Math.max(recordedTokens, live.tokens) : recordedTokens;
-    cents += run.id === stage.id ? Math.max(recordedCents, live.cents) : recordedCents;
+    tokens += run.id === stage.id ? recordedTokens + live.tokens : recordedTokens;
+    cents += run.id === stage.id ? recordedCents + live.cents : recordedCents;
     return phase?.model ?? run.model;
   });
   return {

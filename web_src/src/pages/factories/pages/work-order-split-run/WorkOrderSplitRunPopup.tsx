@@ -276,7 +276,7 @@ function AnalysisWorkOrderPopup({
   const descriptionReview = !unified && !showSidebarNote ? review : undefined;
 
   return (
-    <LiveHeaderSpendProvider>
+    <LiveHeaderSpendProvider onboarding={factory?.onboarding}>
       <SplitRunPopupTabs
         fixture={viewFixture}
         edits={edits}

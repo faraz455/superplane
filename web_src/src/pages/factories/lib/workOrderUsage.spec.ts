@@ -247,6 +247,16 @@ describe("workOrderSpendBreakdownRows", () => {
     ]);
   });
 
+  it("names the subscription on model use without a cost", () => {
+    expect(
+      workOrderSpendBreakdownRows(
+        [{ provider: "anthropic", model: "claude-sonnet-4-6", totalTokens: "2700", costCents: "0" }],
+        [],
+        "Claude subscription",
+      ),
+    ).toEqual([{ label: "sonnet 4-6", detail: "2.7k tokens", spend: "Claude subscription" }]);
+  });
+
   it("returns no rows when nothing has spend", () => {
     expect(
       workOrderSpendBreakdownRows([{ model: "claude-sonnet-4-6", totalTokens: "10", costCents: "0" }], []),

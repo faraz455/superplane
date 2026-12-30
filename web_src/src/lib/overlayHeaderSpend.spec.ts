@@ -17,10 +17,10 @@ describe("overlayHeaderSpend", () => {
     });
   });
 
-  it("keeps saved totals when they exceed the live overlay", () => {
+  it("adds the spend of the active runs to the recorded spend", () => {
     expect(overlayHeaderSpend("$0.73", "2.7k tokens", { tokens: 2100, cents: 45 })).toEqual({
-      costUsd: "$0.73",
-      tokensLabel: "2.7k tokens",
+      costUsd: "$1.18",
+      tokensLabel: "4.8k tokens",
     });
   });
 });

@@ -98,26 +98,41 @@ function usageModelDisplayName(provider?: string, model?: string): string {
   return displayModelName(concreteClaudeModelId(raw));
 }
 
-/** Model and machine-time rows that have spend. Empty when there is nothing to show. */
+/**
+ * True when a subscription paid for model use on this task. The ledger records
+ * that use with tokens and no cost. Tokens of an active run are not recorded yet.
+ */
+export function subscriptionPaidModelUse(byModel: WorkOrderUsageByModel[] | undefined, liveTokens = 0): boolean {
+  return (
+    liveTokens > 0 ||
+    (byModel ?? []).some((row) => parseWorkOrderMetric(row.costCents) <= 0 && parseWorkOrderMetric(row.totalTokens) > 0)
+  );
+}
+
+/**
+ * Model and machine-time rows that have spend. Empty when there is nothing to show.
+ * With a subscription label, model use without a cost shows that label.
+ */
 export function workOrderSpendBreakdownRows(
   byModel: WorkOrderUsageByModel[] | undefined,
   byMachine: WorkOrderUsageByMachineType[] | undefined,
+  subscriptionLabel?: string,
 ): WorkOrderSpendBreakdownRow[] {
   const rows: WorkOrderSpendBreakdownRow[] = [];
   for (const row of byModel ?? []) {
     const cents = parseWorkOrderMetric(row.costCents);
-    if (cents <= 0) {
+    const tokens = parseWorkOrderMetric(row.totalTokens);
+    if (cents <= 0 && !(subscriptionLabel && tokens > 0)) {
       continue;
     }
     const label = usageModelDisplayName(row.provider, row.model);
     if (!label) {
       continue;
     }
-    const tokens = parseWorkOrderMetric(row.totalTokens);
     rows.push({
       label,
       detail: tokens > 0 ? formatCompactTokens(tokens) : "",
-      spend: formatUsdCents(cents),
+      spend: cents > 0 ? formatUsdCents(cents) : (subscriptionLabel ?? ""),
     });
   }
 

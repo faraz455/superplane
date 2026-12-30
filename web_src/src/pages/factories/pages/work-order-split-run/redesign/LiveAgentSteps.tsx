@@ -358,7 +358,8 @@ function RunnerNotes({
     canvasId,
     analysisStatus,
   );
-  useReportLiveHeaderSpend(`${spendPhaseId}:${line.id}`, spend.tokens, spend.cents);
+  const active = line.status === "running";
+  useReportLiveHeaderSpend(`${spendPhaseId}:${line.id}`, active ? spend.tokens : 0, active ? spend.cents : 0);
   useReportPhaseAgentUsageSeries({
     nodeId: line.nodeId ?? line.id,
     fallbackName: line.componentName,

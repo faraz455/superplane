@@ -46,7 +46,6 @@ import {
   useReportPhaseAgentUsageSeries,
   type PhaseAgentUsageEntry,
 } from "./phaseAgentUsageContext";
-import { useReportLiveHeaderSpend } from "./liveHeaderSpendContext";
 import { isRunnerComponent, mergeLiveStreamNotes, notesForLiveStream } from "./streamNotesFromLiveLog";
 
 /** One face and size for every log row, matched to the run log viewer. */
@@ -913,10 +912,13 @@ function livePhaseSpend(agents: PhaseAgentUsageEntry[]): { tokens: number; cents
 
 function displayedPhaseSpend(phase: SplitRunPhase, agents: PhaseAgentUsageEntry[]): { tokens: number; cents: number } {
   const live = livePhaseSpend(agents);
-  return {
-    tokens: Math.max(parseWorkOrderMetric(phase.totalTokens), live.tokens),
-    cents: Math.max(parseWorkOrderMetric(phase.costCents), live.cents),
-  };
+  const tokens = parseWorkOrderMetric(phase.totalTokens);
+  const cents = parseWorkOrderMetric(phase.costCents);
+  // An agent reports a list price. After the run, the recorded spend is what the run cost.
+  if (phase.status !== "running" && tokens > 0) {
+    return { tokens, cents };
+  }
+  return { tokens: Math.max(tokens, live.tokens), cents: Math.max(cents, live.cents) };
 }
 
 function phaseMetricParts(cents: number, tokens: number, model: string, clock: string) {
@@ -945,7 +947,6 @@ function PhaseMetrics({ phase }: { phase: SplitRunPhase }) {
     : formatGoDurationLabel(phase.duration ?? "");
   const agents = usePhaseAgentUsageAgents();
   const { tokens, cents } = displayedPhaseSpend(phase, agents);
-  useReportLiveHeaderSpend(phase.id, tokens, cents);
   const modelIds = useSpecificModelIds();
   const model = modelNameWithThinking(displayRunnerModel(phase.model ?? "", modelIds), phase.thinkingLevel);
   const { spendParts, restParts } = phaseMetricParts(cents, tokens, model, clock);

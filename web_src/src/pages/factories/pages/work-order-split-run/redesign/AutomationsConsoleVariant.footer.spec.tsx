@@ -286,9 +286,9 @@ describe("AutomationsConsoleVariant run footer", () => {
   });
 
   it.each([
-    { recordedCents: "20", recordedTokens: "3000", expectedCost: "$0.55", expectedTokens: "5k" },
-    { recordedCents: "50", recordedTokens: "5000", expectedCost: "$0.60", expectedTokens: "6k" },
-  ])("adds earlier usage to the larger recorded or live latest values: %j", (usage) => {
+    { recordedCents: "20", recordedTokens: "3000", expectedCost: "$0.75", expectedTokens: "8k" },
+    { recordedCents: "50", recordedTokens: "5000", expectedCost: "$1.05", expectedTokens: "10k" },
+  ])("adds the live spend of the latest run to the recorded spend of all runs: %j", (usage) => {
     renderConsole(
       feedbackFooterFixture([
         feedbackActivity("earlier", 2, { costCents: "10", totalTokens: "1000" }),

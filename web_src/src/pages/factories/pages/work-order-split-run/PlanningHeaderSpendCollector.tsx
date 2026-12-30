@@ -42,7 +42,11 @@ export function PlanningHeaderSpendCollector({
     { organizationId, canvasId: view.canvasId },
   );
   const spend = useReportedPlanningSpend(view.executionId, saved, headerSpendFromUsageSeries(usageSeries));
-  useReportLiveHeaderSpend(PLANNING_SESSION_PHASE_ID, spend.tokens, spend.cents);
+  useReportLiveHeaderSpend(
+    PLANNING_SESSION_PHASE_ID,
+    Math.max(0, spend.tokens - saved.tokens),
+    Math.max(0, spend.cents - saved.cents),
+  );
   return null;
 }
 

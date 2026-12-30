@@ -7,6 +7,7 @@ import { type ReactNode } from "react";
 import { EmptyOwnerMark } from "../../../OrgUserReference";
 import { OwnerAssignTrigger } from "../../../WorkOrderAssigneesPopover";
 import { OwnerSpendValue } from "../../work-order-popup-redesign/popupShared";
+import { useSpendSubscriptionLabel } from "../liveHeaderSpendContext";
 import type { SplitRunFixture } from "../splitRunMocks";
 
 type OwnerProps = {
@@ -31,6 +32,7 @@ export function ConsoleSummaryContext({
   duration?: string;
   spend: { costUsd: string; tokensLabel: string };
 }) {
+  const subscriptionLabel = useSpendSubscriptionLabel(fixture.usageByModel);
   return (
     <FramePanel
       className={cn(
@@ -50,9 +52,11 @@ export function ConsoleSummaryContext({
           costUsd={spend.costUsd}
           usageByModel={fixture.usageByModel}
           usageByMachineType={fixture.usageByMachineType}
+          subscriptionLabel={subscriptionLabel}
         />{" "}
         <span>· {spend.tokensLabel}</span>
       </SummaryRow>
+      {subscriptionLabel ? <SummaryRow label="Model use">{subscriptionLabel}</SummaryRow> : null}
     </FramePanel>
   );
 }

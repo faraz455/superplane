@@ -190,6 +190,7 @@ export function OwnerTimeCostRow({
   usageByModel,
   usageByMachineType,
   liveSpend,
+  subscriptionLabel,
 }: {
   fixture: OwnerTimeCostFields;
   className?: string;
@@ -202,6 +203,8 @@ export function OwnerTimeCostRow({
   usageByModel?: WorkOrderUsageByModel[];
   usageByMachineType?: WorkOrderUsageByMachineType[];
   liveSpend?: LiveHeaderSpend;
+  /** Set when a subscription paid for the model use. */
+  subscriptionLabel?: string;
 }) {
   const spend = overlayHeaderSpend(fixture.costUsd, fixture.tokensLabel, liveSpend);
   const hasOwner = assigneeIds === undefined || assigneeIds.length > 0;
@@ -237,8 +240,14 @@ export function OwnerTimeCostRow({
       )}
       <span aria-hidden>·</span>
       <span>
-        <OwnerSpendValue costUsd={spend.costUsd} usageByModel={usageByModel} usageByMachineType={usageByMachineType} />{" "}
+        <OwnerSpendValue
+          costUsd={spend.costUsd}
+          usageByModel={usageByModel}
+          usageByMachineType={usageByMachineType}
+          subscriptionLabel={subscriptionLabel}
+        />{" "}
         <span className="text-muted-foreground">·</span> {spend.tokensLabel}
+        {subscriptionLabel ? ` · ${subscriptionLabel}` : null}
       </span>
       {children}
     </div>
@@ -250,12 +259,14 @@ export function OwnerSpendValue({
   costUsd,
   usageByModel,
   usageByMachineType,
+  subscriptionLabel,
 }: {
   costUsd: string;
   usageByModel?: WorkOrderUsageByModel[];
   usageByMachineType?: WorkOrderUsageByMachineType[];
+  subscriptionLabel?: string;
 }) {
-  const rows = workOrderSpendBreakdownRows(usageByModel, usageByMachineType);
+  const rows = workOrderSpendBreakdownRows(usageByModel, usageByMachineType, subscriptionLabel);
   if (rows.length === 0) {
     return <span data-testid="popup-spend-value">{costUsd}</span>;
   }

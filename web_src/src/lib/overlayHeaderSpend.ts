@@ -1,5 +1,6 @@
 import { formatCompactTokenLabel } from "@/lib/formatTokenCount";
 
+/** Spend of a run that is still active. The usage ledger does not have it yet. */
 export type LiveHeaderSpend = {
   tokens: number;
   cents: number;
@@ -17,6 +18,7 @@ export function sumLiveHeaderSpend(spends: Iterable<LiveHeaderSpend>): LiveHeade
   return { tokens, cents };
 }
 
+/** The recorded spend plus the spend of the active runs. */
 export function overlayHeaderSpend(
   savedCostUsd: string,
   savedTokensLabel: string,
@@ -24,11 +26,10 @@ export function overlayHeaderSpend(
 ): { costUsd: string; tokensLabel: string } {
   const liveCents = live?.cents ?? 0;
   const liveTokens = live?.tokens ?? 0;
-  const savedCents = parseCostUsdToCents(savedCostUsd);
-  const savedTokens = parseTokensLabel(savedTokensLabel);
   return {
-    costUsd: liveCents > savedCents ? formatUsdCents(liveCents) : savedCostUsd,
-    tokensLabel: liveTokens > savedTokens ? formatCompactTokenLabel(liveTokens) : savedTokensLabel,
+    costUsd: liveCents > 0 ? formatUsdCents(parseCostUsdToCents(savedCostUsd) + liveCents) : savedCostUsd,
+    tokensLabel:
+      liveTokens > 0 ? formatCompactTokenLabel(parseTokensLabel(savedTokensLabel) + liveTokens) : savedTokensLabel,
   };
 }
 
