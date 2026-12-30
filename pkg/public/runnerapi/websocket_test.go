@@ -30,6 +30,7 @@ import (
 	"github.com/superplanehq/superplane/pkg/runners/api"
 	runnerlogs "github.com/superplanehq/superplane/pkg/runners/logs"
 	runnerlogsfs "github.com/superplanehq/superplane/pkg/runners/logs/fs"
+	"github.com/superplanehq/superplane/pkg/runners/protocol"
 	"github.com/superplanehq/superplane/pkg/workers"
 	"github.com/superplanehq/superplane/test/support"
 	"github.com/superplanehq/superplane/test/support/impl"
@@ -962,4 +963,58 @@ func TestCompleteRunnerTaskPublishesReleasedCodexConnection(t *testing.T) {
 	}, 5*time.Second, 10*time.Millisecond)
 	assert.Nil(t, runner.ProviderDeletedAt)
 	assert.Equal(t, models.RunnerStateTerminated, runner.State)
+}
+
+func TestRunnerReconnectsAfterADatabaseError(t *testing.T) {
+	for name, fail := range map[string]func(db *gorm.DB, hook func(*gorm.DB)) (remove func()){
+		"fleet lookup": func(db *gorm.DB, hook func(*gorm.DB)) func() {
+			require.NoError(t, db.Callback().Query().Before("gorm:query").Register("test:unavailable", hook))
+			return func() { _ = db.Callback().Query().Remove("test:unavailable") }
+		},
+		"open connection": func(db *gorm.DB, hook func(*gorm.DB)) func() {
+			require.NoError(t, db.Callback().Update().Before("gorm:update").Register("test:unavailable", hook))
+			return func() { _ = db.Callback().Update().Remove("test:unavailable") }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			support.Setup(t)
+			signer := jwt.NewSigner("registration-secret")
+			runner, registration, fleet := createRegistrationFixture(t)
+			token, err := MintRegistrationToken(signer, runner, registration, fleet.Slug, nil)
+			require.NoError(t, err)
+			server, err := NewServer(signer, crypto.NewNoOpEncryptor(), runnerlogs.StoreFS, nil)
+			require.NoError(t, err)
+			httpServer := httptest.NewServer(server.Handler())
+			defer httpServer.Close()
+			response := executeRegistrationRequest(t, server, token, runner.RunnerVersion)
+			require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+			var registered registerRunnerResponse
+			require.NoError(t, json.Unmarshal(response.Body.Bytes(), &registered))
+
+			var failures atomic.Int32
+			defer fail(database.Conn(), func(tx *gorm.DB) {
+				table := map[string]string{"fleet lookup": "runner_fleets", "open connection": "runners"}[name]
+				if tx.Statement.Table == table && failures.CompareAndSwap(0, 1) {
+					_ = tx.AddError(io.ErrUnexpectedEOF)
+				}
+			})()
+
+			session, err := protocol.NewSession(protocol.SessionConfig{
+				BaseURL: httpServer.URL, Version: runner.RunnerVersion,
+				Registration: protocol.Registration{RunnerID: runner.ID.String(), FleetID: fleet.Slug, AccessToken: registered.AccessToken},
+				ReconnectMin: time.Millisecond, ReconnectMax: 2 * time.Millisecond,
+			})
+			require.NoError(t, err)
+			ctx, cancel := context.WithCancel(t.Context())
+			stopped := make(chan error, 1)
+			go func() { stopped <- session.Run(ctx) }()
+			assert.Eventually(t, func() bool {
+				connected, err := models.FindRunner(database.DB(t.Context()), runner.ID)
+				return err == nil && connected.CurrentConnectionID != nil
+			}, 5*time.Second, 10*time.Millisecond)
+			cancel()
+			require.ErrorIs(t, <-stopped, context.Canceled, "the runner must not stop by itself")
+			require.EqualValues(t, 1, failures.Load())
+		})
+	}
 }

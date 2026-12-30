@@ -87,6 +87,10 @@ func (s *Server) connectRunner(w http.ResponseWriter, r *http.Request) {
 	}
 
 	fleet, err := models.FindRunnerFleet(database.DB(r.Context()), authenticatedRunner.FleetID)
+	if database.IsUnavailable(err) {
+		s.writeConnectionError(connection, err, "")
+		return
+	}
 	if err != nil ||
 		hello.RunnerID != authenticatedRunner.ID.String() ||
 		hello.FleetID != fleet.Slug ||
@@ -109,6 +113,10 @@ func (s *Server) connectRunner(w http.ResponseWriter, r *http.Request) {
 
 	connectionID := uuid.New()
 	if err := authenticatedRunner.OpenConnection(database.DB(r.Context()), connectionID, time.Now()); err != nil {
+		if database.IsUnavailable(err) {
+			s.writeConnectionError(connection, err, "")
+			return
+		}
 		_ = connection.write(protocolErrorMessage{
 			Type:    messageTypeError,
 			Code:    "connection_rejected",
@@ -365,6 +373,9 @@ func (s *Server) reconcileRunnerConnection(
 			return errInvalidRunnerMessage
 		}
 		active, activeErr := runner.FindActiveTask(tx)
+		if database.IsUnavailable(activeErr) {
+			return activeErr
+		}
 
 		if runner.State == models.RunnerStateTerminated {
 			if reportedID == nil {
@@ -372,6 +383,9 @@ func (s *Server) reconcileRunnerConnection(
 				return nil
 			}
 			terminal, findErr := models.FindRunnerTask(tx, *reportedID)
+			if database.IsUnavailable(findErr) {
+				return findErr
+			}
 			if findErr != nil || terminal.RunnerID == nil || *terminal.RunnerID != runner.ID {
 				return errRunnerStateMismatch
 			}
@@ -831,6 +845,13 @@ func (s *Server) writeConnectionError(
 	err error,
 	requestID string,
 ) {
+	if database.IsUnavailable(err) {
+		// A protocol error stops the runner and loses its work. After a closed
+		// connection, the runner connects again and repeats its completion.
+		log.WithError(err).Warn("Closed a runner connection because the database is not available")
+		_ = connection.socket.Close()
+		return
+	}
 	code := "internal_error"
 	message := "runner operation failed"
 	switch {
