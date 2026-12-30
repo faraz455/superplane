@@ -65,8 +65,8 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 # ffmpeg, ffprobe, whisper-cli, the baked Whisper model, and the pinned
-# yt-dlp binary. Build tools are removed after the install. libgomp1
-# stays because whisper-cli links it.
+# yt-dlp binary. libgomp1 stays because whisper-cli links it. g++ and make
+# stay because some npm and Python packages compile during the install.
 COPY release/runner/packer/aws/scripts/install-media-tools.sh release/runner/packer/aws/scripts/install-yt-dlp.sh /tmp/
 RUN apt-get update \
   && apt-get install -y --no-install-recommends cmake g++ make ffmpeg libgomp1 \
@@ -74,7 +74,7 @@ RUN apt-get update \
   && /tmp/install-media-tools.sh \
   && /tmp/install-yt-dlp.sh \
   && rm /tmp/install-media-tools.sh /tmp/install-yt-dlp.sh \
-  && apt-get purge -y cmake g++ make \
+  && apt-get purge -y cmake \
   && apt-get autoremove -y --purge \
   && command -v ffmpeg \
   && command -v ffprobe \
