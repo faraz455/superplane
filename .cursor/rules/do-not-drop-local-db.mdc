@@ -15,7 +15,8 @@ They do not drop databases. Do not pair them with `db.delete`.
 
 - `make db.delete`
 - `make db.recreate.all.dangerous`
-- `make dev.setup.no.cache` (`docker compose down -v`)
+- `make dev.setup.no.cache` (`docker compose down -v`). It asks for a
+  confirmation. Do not set `CONFIRM_DATA_LOSS=yes` to skip that question.
 - `make dev.pr.clean.checkout`
 - `dropdb`, `DROP DATABASE`, `migrate drop`
 - Recreate sequences such as `db.delete` then `db.create` then `db.migrate`

@@ -239,6 +239,7 @@ test.dev.disk:
 .PHONY: test.dev.scripts
 test.dev.scripts:
 	bash scripts/keep_running_test.sh
+	bash scripts/db_snapshot_test.sh
 
 .PHONY: dev.setup.runner.fleet
 dev.setup.runner.fleet:
@@ -255,6 +256,7 @@ dev.clean.go.cache:
 	$(COMPOSE) exec app go clean -modcache -cache
 
 dev.setup.no.cache:
+	@bash ./scripts/confirm_data_loss.sh "the local databases, the uploaded files, all Docker volumes of this stack, and the tmp directory"
 	rm -rf tmp
 	$(COMPOSE) down -v --remove-orphans
 	$(COMPOSE) build --no-cache
@@ -539,20 +541,25 @@ db.migrate.all:
 db.seed.workspace.templates: dev.test.is.running
 	@$(COMPOSE) exec -T -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/app/.local/stdlib app go run ./scripts/seed_workspace_templates.go
 
-# Local only. Writes this worktree's superplane_dev to
-# .local/superplane_dev.dump so a later restore can skip owner setup
-# and GitHub connection. Postgres in this stack is db:5432.
-# The dump is gitignored.
+# Set DUMP_PATH to use another file. The path is relative to the repository.
+DUMP_PATH_ENV = $(if $(DUMP_PATH),-e DUMP_PATH="$(DUMP_PATH)")
+
+# Local only. Writes this worktree's superplane_dev and uploaded files to
+# .local/superplane_dev.dump and .local/superplane_dev.blobs.tar.gz so a
+# later restore can skip owner setup and GitHub connection. Keeps the last
+# seven snapshots in .local/snapshots. Postgres in this stack is db:5432.
+# The snapshots are gitignored.
 db.snapshot:
-	@$(COMPOSE) exec app ./scripts/db_snapshot.sh superplane_dev
+	@$(COMPOSE) exec -T $(DUMP_PATH_ENV) app ./scripts/db_snapshot.sh superplane_dev
 
 # Local only. Replaces this worktree's superplane_dev from
-# .local/superplane_dev.dump, then applies pending migrations. Use this
+# .local/superplane_dev.dump, puts back the uploaded files, then applies
+# pending migrations. A damaged dump changes nothing. Use this
 # to create a new local environment without owner setup or GitHub
 # connection. It does not touch superplane_test. Restart make
 # dev.server after restore if it is already running.
 db.restore:
-	@$(COMPOSE) exec app ./scripts/db_restore.sh superplane_dev
+	@$(COMPOSE) exec -T $(DUMP_PATH_ENV) app ./scripts/db_restore.sh superplane_dev
 
 # Local only. Puts every org on a 14-day trial, clears Polar ids, and
 # deletes usage ledger rows in superplane_dev. Cancel the Polar sandbox
