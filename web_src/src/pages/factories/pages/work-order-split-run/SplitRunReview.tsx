@@ -14,6 +14,8 @@ import {
 } from "../../lib/workOrderChecks";
 import { factoryAutomationRunHistoryPath } from "../../lib/factoryAutomationRunHistoryPath";
 import { WorkOrderCheckDialog } from "../../WorkOrderCheckDialog";
+import { CloseTaskConfirmDialog } from "./CloseTaskConfirmDialog";
+import type { CloseTaskChoice } from "./closeTaskConfirm";
 import { FailedRunReason } from "./FailedRunReason";
 import { SplitRunAttentionNote } from "./SplitRunAttentionNote";
 import { StartConfirmDialog } from "./StartConfirmDialog";
@@ -103,6 +105,10 @@ function footerActionHandler({
   };
 }
 
+function closeTaskChoice(action: SplitRunFooterAction): CloseTaskChoice | undefined {
+  return action.kind === "approve" || action.kind === "reject" ? action.kind : undefined;
+}
+
 /** Start weight follows the given verdict, or the verdict the footer scores produce. */
 function reviewStartEmphasis(footer: SplitRunFooter, startTone?: DraftReadinessTone) {
   return startEmphasisForTone(startTone ?? draftReadiness(splitRunFooterScores(footer)).tone);
@@ -185,6 +191,7 @@ export function SplitRunReview({
 }: SplitRunReviewProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [backlogConfirmOpen, setBacklogConfirmOpen] = useState(false);
+  const [closeAction, setCloseAction] = useState<SplitRunFooterAction>();
   if (!footer.attentionCard || !footer.note) {
     return null;
   }
@@ -212,9 +219,17 @@ export function SplitRunReview({
     void onStart?.();
   };
   const onAction = footerActionHandler({ requestStart, onArchive, onReject, onContinueFixes, onStop });
+  const confirmClose = () => {
+    if (closeAction) onAction(closeAction);
+    setCloseAction(undefined);
+  };
   const handleAction = (action: SplitRunFooterAction) => {
     if (action.kind === "send-to-backlog") {
       setBacklogConfirmOpen(true);
+      return;
+    }
+    if (closeTaskChoice(action)) {
+      setCloseAction(action);
       return;
     }
     onAction(action);
@@ -252,6 +267,14 @@ export function SplitRunReview({
       >
         {children}
       </SplitRunAttentionNote>
+      <CloseTaskConfirmDialog
+        choice={closeAction && closeTaskChoice(closeAction)}
+        pullRequests={pullRequests}
+        onOpenChange={(open) => {
+          if (!open) setCloseAction(undefined);
+        }}
+        onConfirm={confirmClose}
+      />
       {confirmUnclearStart ? (
         <StartConfirmDialog
           open={confirmOpen}

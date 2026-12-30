@@ -45,8 +45,8 @@ const COPY: Record<Exclude<DecisionFooterKind, "running">, DecisionCopy> = {
     tone: "waiting",
     cta: { label: "Review PR", href: "https://github.com/superplanehq/superplane/pull/6812" },
     actions: [
-      { id: "reject", label: "Reject", emphasis: "quiet" },
-      { id: "approve", label: "Approve", emphasis: "primary" },
+      { id: "reject", label: "Close as not done", emphasis: "quiet" },
+      { id: "approve", label: "Mark as done", emphasis: "primary" },
     ],
   },
   failed: {
@@ -56,7 +56,7 @@ const COPY: Record<Exclude<DecisionFooterKind, "running">, DecisionCopy> = {
     tone: "failed",
     cta: { label: "View run details", href: "/run/implement" },
     actions: [
-      { id: "reject", label: "Reject", emphasis: "quiet" },
+      { id: "reject", label: "Close as not done", emphasis: "quiet" },
       { id: "rerun", label: "Rerun", emphasis: "primary" },
     ],
   },

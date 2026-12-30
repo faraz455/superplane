@@ -31,8 +31,8 @@ const PR_NOTE: SplitRunFooterNote = {
 };
 
 const ACTIONS: SplitRunFooterAction[] = [
-  { id: "reject", kind: "reject", label: "Reject", emphasis: "quiet" },
-  { id: "approve", kind: "approve", label: "Approve", emphasis: "primary" },
+  { id: "reject", kind: "reject", label: "Close as not done", emphasis: "quiet" },
+  { id: "approve", kind: "approve", label: "Mark as done", emphasis: "primary" },
 ];
 
 const GITHUB_PR: FactoriesFactoryPullRequest = {
@@ -112,8 +112,8 @@ describe("SplitRunAttentionNote for a pull request", () => {
 
     const note = screen.getByTestId("split-run-attention-note");
     expect(within(note).getAllByRole("link")).toHaveLength(1);
-    expect(within(note).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
-    expect(within(note).queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+    expect(within(note).queryByRole("button", { name: "Mark as done" })).not.toBeInTheDocument();
+    expect(within(note).queryByRole("button", { name: "Close as not done" })).not.toBeInTheDocument();
     expect(within(note).queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
   });
 
@@ -128,9 +128,9 @@ describe("SplitRunAttentionNote for a pull request", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Reject", "Approve"]);
+    ).toEqual(["Close as not done", "Mark as done"]);
 
-    await user.click(within(menu).getByRole("menuitem", { name: "Approve" }));
+    await user.click(within(menu).getByRole("menuitem", { name: "Mark as done" }));
     expect(onAction).toHaveBeenCalledWith(ACTIONS[1]);
   });
 
@@ -159,7 +159,7 @@ describe("SplitRunAttentionNote for a pull request", () => {
     const note = screen.getByTestId("split-run-attention-note");
     expect(note).not.toHaveAttribute("data-variant", "pull-request");
     expect(within(note).getByRole("heading", { name: "Implement did not pass" })).toBeInTheDocument();
-    expect(within(note).getByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(within(note).getByRole("button", { name: "Mark as done" })).toBeInTheDocument();
   });
 
   it("says the pull request waits for checks while checks run", () => {

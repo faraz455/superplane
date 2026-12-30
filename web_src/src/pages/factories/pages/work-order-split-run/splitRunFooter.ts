@@ -292,11 +292,12 @@ function closedDecisionNote(
   };
 }
 
-function closedDecisionActions(status?: WorkOrderDisplayStatus): SplitRunFooterAction[] {
+/** A person can take back a completion that a person set. A merge that completed the task stays final. */
+function closedDecisionActions(status: WorkOrderDisplayStatus, closedBy?: OrgUserDisplay): SplitRunFooterAction[] {
   if (status === "failed" || status === "rejected" || status === "closed" || status === "cancelled") {
     return [SEND_TO_BACKLOG, REOPEN];
   }
-  return [];
+  return closedBy ? [{ ...REOPEN, emphasis: "quiet" }] : [];
 }
 
 /**
@@ -477,7 +478,7 @@ function closedDecisionFooter(input: FooterInput, note?: SplitRunFooterNote): Sp
     sentence: input.doneSummary ?? getWorkOrderDisplayStatusMeta(input.status ?? "completed").summary,
     note: closedNote,
     attentionCard: true,
-    actions: closedDecisionActions(input.status ?? "completed"),
+    actions: closedDecisionActions(input.status ?? "completed", input.actor),
   });
 }
 

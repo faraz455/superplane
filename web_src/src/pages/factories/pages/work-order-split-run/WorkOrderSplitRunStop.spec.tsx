@@ -89,13 +89,13 @@ describe("WorkOrderSplitRunPopup decision footer", () => {
   it("keeps Reject and Approve off a running task", () => {
     renderPopup(SPLIT_RUN_RUNNING);
 
-    expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close as not done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark as done" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("split-run-header-actions")).not.toBeInTheDocument();
     expect(screen.queryByTestId("split-run-review")).not.toBeInTheDocument();
   });
 
-  it("rejects and approves a waiting pull request task from the More menu", async () => {
+  it("closes a waiting pull request task from the More menu after a confirmation", async () => {
     const user = userEvent.setup();
     renderPopup(splitRunFixtureForWorkOrder(OPEN_WORK_ORDER));
 
@@ -105,10 +105,17 @@ describe("WorkOrderSplitRunPopup decision footer", () => {
     const moreActions = screen.getByRole("button", { name: "More actions" });
     expect(moreActions.closest("header")).not.toBeNull();
     await user.click(moreActions);
-    await user.click(await screen.findByRole("menuitem", { name: "Reject" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Close as not done" }));
+    await user.click(await screen.findByRole("button", { name: "Keep task open" }));
+    expect(handleRejectMock).not.toHaveBeenCalled();
+    await user.click(moreActions);
+    await user.click(await screen.findByRole("menuitem", { name: "Close as not done" }));
+    await user.click(await screen.findByRole("button", { name: "Close as not done" }));
     expect(handleRejectMock).toHaveBeenCalledTimes(1);
     await user.click(moreActions);
-    await user.click(await screen.findByRole("menuitem", { name: "Approve" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Mark as done" }));
+    expect(handleStopMock).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("button", { name: "Mark as done" }));
     expect(handleStopMock).toHaveBeenCalledWith(
       "completed",
       expect.objectContaining({ kind: "waiting", status: "waiting" }),
@@ -317,7 +324,7 @@ describe("WorkOrderSplitRunPopup decision footer", () => {
     renderPopup(splitRunFixtureForWorkOrder(FAILED_WORK_ORDER));
 
     const note = screen.getByTestId("split-run-attention-note");
-    expect(within(note).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(within(note).queryByRole("button", { name: "Mark as done" })).not.toBeInTheDocument();
     await user.click(within(note).getByRole("button", { name: "Rerun" }));
     expect(handleStopMock).toHaveBeenCalledWith("rerun-step", expect.objectContaining({ kind: "failed" }));
   });
@@ -328,7 +335,7 @@ describe("WorkOrderSplitRunPopup decision footer", () => {
 
     const note = screen.getByTestId("split-run-attention-note");
     expect(screen.queryByTestId("split-run-header-actions")).not.toBeInTheDocument();
-    expect(within(note).queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+    expect(within(note).queryByRole("button", { name: "Close as not done" })).not.toBeInTheDocument();
     await user.click(within(note).getByRole("button", { name: "Reopen" }));
     expect(handleStopMock).toHaveBeenCalledWith(
       "reopen",

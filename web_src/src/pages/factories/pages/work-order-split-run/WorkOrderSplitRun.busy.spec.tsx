@@ -76,7 +76,7 @@ describe("WorkOrderSplitRunPopup action busy state", () => {
     });
 
     expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close as not done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark as done" })).not.toBeInTheDocument();
   });
 });

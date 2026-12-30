@@ -152,7 +152,7 @@ describe("fixtureForSplitRunPage", () => {
     const fixture = fixtureForSplitRunPage(DRAFT_WORK_ORDER, [], null, { analysisRuns: [], isAnalyzing: true });
 
     expect(fixture?.footer.note?.headline).toBe("SuperPlane is currently analyzing this task");
-    expect(fixture?.footer.actions.map((action) => action.label)).not.toContain("Reject");
+    expect(fixture?.footer.actions.map((action) => action.label)).not.toContain("Close as not done");
   });
 
   it("resolves the source person's avatar through resolveUser", () => {

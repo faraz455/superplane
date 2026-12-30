@@ -800,7 +800,7 @@ describe("LinesPage board", () => {
       expect(within(dialog).getByRole("status")).toBeInTheDocument();
       expect(within(dialog).queryByRole("tab", { name: "Task" })).not.toBeInTheDocument();
       expect(within(dialog).queryByRole("tab", { name: "Automations" })).not.toBeInTheDocument();
-      expect(within(dialog).queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+      expect(within(dialog).queryByRole("button", { name: "Close as not done" })).not.toBeInTheDocument();
       expect(within(dialog).queryByRole("button", { name: "Refine" })).not.toBeInTheDocument();
       expect(within(dialog).getByTestId("popup-work-order-archive-button")).toBeInTheDocument();
     } finally {

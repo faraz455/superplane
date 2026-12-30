@@ -67,7 +67,7 @@ describe("useSplitRunFooterActions", () => {
 
     expect(closeMutateAsync).toHaveBeenCalledWith({ orderId: "wo-1", result: "RESULT_REJECTED" });
     expect(cancelRunMock).not.toHaveBeenCalled();
-    expect(showSuccessToast).toHaveBeenCalledWith("Task closed as rejected.");
+    expect(showSuccessToast).toHaveBeenCalledWith("Task closed as not done.");
   });
 
   it("closes as completed for Stop and Complete", async () => {
@@ -76,7 +76,7 @@ describe("useSplitRunFooterActions", () => {
     await result.current.handleStop("completed", { kind: "failed" });
 
     expect(closeMutateAsync).toHaveBeenCalledWith({ orderId: "wo-1", result: "RESULT_COMPLETED" });
-    expect(showSuccessToast).toHaveBeenCalledWith("Task closed as completed.");
+    expect(showSuccessToast).toHaveBeenCalledWith("Task marked as done.");
   });
 
   it("reruns the current step", async () => {

@@ -305,7 +305,7 @@ describe("Line board job popup", () => {
     const share = within(popupHeader as HTMLElement).getByTestId("popup-work-order-copy-link-button");
     expect(archive).toHaveAttribute("aria-label", "Archive");
     expect(archive.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
-    expect(within(waitingNote).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(within(waitingNote).queryByRole("button", { name: "Mark as done" })).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Open full screen" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Stop and Close" })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: /Update manually/ })).not.toBeInTheDocument();

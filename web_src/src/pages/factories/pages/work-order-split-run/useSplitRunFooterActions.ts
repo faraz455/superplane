@@ -24,7 +24,7 @@ type RejectedCloseCopy = {
 };
 
 const REJECT_COPY: RejectedCloseCopy = {
-  success: "Task closed as rejected.",
+  success: "Task closed as not done.",
   error: "Failed to close task",
 };
 
@@ -35,10 +35,10 @@ const ARCHIVE_COPY: RejectedCloseCopy = {
 
 function closeToast(choice: SplitRunStopChoice): string {
   if (choice === "completed") {
-    return "Task closed as completed.";
+    return "Task marked as done.";
   }
   if (choice === "canceled") {
-    return "Task closed as rejected.";
+    return "Task closed as not done.";
   }
   if (choice === "reopen") {
     return "Task reopened.";

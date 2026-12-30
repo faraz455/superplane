@@ -38,9 +38,9 @@ const DRAFT_NOTE = {
   text: "From GitHub issue PAY-842. Confidence 5/5.",
 };
 
-const REJECT = { id: "reject", kind: "reject", label: "Reject", emphasis: "quiet" };
+const REJECT = { id: "reject", kind: "reject", label: "Close as not done", emphasis: "quiet" };
 const ARCHIVE = { id: "archive", kind: "archive", label: "Archive", emphasis: "quiet" };
-const APPROVE = { id: "approve", kind: "approve", label: "Approve", emphasis: "primary" };
+const APPROVE = { id: "approve", kind: "approve", label: "Mark as done", emphasis: "primary" };
 const RERUN = { id: "rerun", kind: "rerun", label: "Rerun", emphasis: "primary" };
 const START = { id: "start", kind: "start", label: "Start", emphasis: "primary" };
 const REOPEN = { id: "reopen", kind: "reopen", label: "Reopen", emphasis: "primary" };
@@ -201,7 +201,11 @@ describe("buildSplitRunFooter", () => {
     });
 
     expect(footer.continueFixes).toEqual({ pullRequestId: "pr-1", runId: "run-paused" });
-    expect(footer.actions.map((action) => action.label)).toEqual(["Continue fixes", "Reject", "Approve"]);
+    expect(footer.actions.map((action) => action.label)).toEqual([
+      "Continue fixes",
+      "Close as not done",
+      "Mark as done",
+    ]);
     expect(footer.actions.map((action) => action.emphasis)).toEqual(["primary", "quiet", "quiet"]);
   });
 
@@ -230,7 +234,7 @@ describe("buildSplitRunFooter", () => {
     expect(footer.note?.cta).toBeUndefined();
     expect(footer.note?.actor).toBeUndefined();
     expect(footer.sentence).toBe("This task stopped.");
-    expect(footer.actions.map((action) => action.label)).toEqual(["Reject", "Rerun"]);
+    expect(footer.actions.map((action) => action.label)).toEqual(["Close as not done", "Rerun"]);
     expect(footer.actions.map((action) => action.kind)).toEqual(["reject", "rerun"]);
     expect(splitRunCloseNeedsConfirm("stopped")).toBe(false);
   });
@@ -302,6 +306,12 @@ describe("buildSplitRunFooter", () => {
       headline: "PR Closure marked this task as unsuccessful",
       text: "The work is done. The result did not meet the goal.",
     });
+  });
+
+  it("lets a person take back a completion that a person set, but not a merge", () => {
+    const actor = { id: "user-1", name: "Alex", initials: "A" };
+    expect(doneFooterForStatus("completed", { actor }).actions.map((action) => action.kind)).toEqual(["reopen"]);
+    expect(doneFooterForStatus("completed", { automationName: "PR Closure" }).actions).toEqual([]);
   });
 
   it("offers Send to backlog and Reopen on a closed failed footer", () => {

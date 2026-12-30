@@ -87,8 +87,8 @@ describe("Continue fixes beside the close actions", () => {
 
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
       "Continue fixes",
-      "Reject",
-      "Approve",
+      "Close as not done",
+      "Mark as done",
     ]);
   });
 });

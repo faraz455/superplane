@@ -28,9 +28,15 @@ export interface SplitRunContinueFixesTarget {
   runId: string;
 }
 
-export const REJECT: SplitRunFooterAction = { id: "reject", kind: "reject", label: "Reject", emphasis: "quiet" };
+export const REJECT: SplitRunFooterAction = {
+  id: "reject",
+  kind: "reject",
+  label: "Close as not done",
+  emphasis: "quiet",
+};
 export const ARCHIVE: SplitRunFooterAction = { id: "archive", kind: "archive", label: "Archive", emphasis: "quiet" };
-const APPROVE: SplitRunFooterAction = { id: "approve", kind: "approve", label: "Approve", emphasis: "primary" };
+/** Closes the task only. The label must not suggest that SuperPlane approves or merges the pull request. */
+const APPROVE: SplitRunFooterAction = { id: "approve", kind: "approve", label: "Mark as done", emphasis: "primary" };
 const APPROVE_SECONDARY: SplitRunFooterAction = { ...APPROVE, emphasis: "quiet" };
 const CONTINUE_FIXES: SplitRunFooterAction = {
   id: "continue-fixes",

@@ -375,7 +375,7 @@ describe("splitRunFixtureForWorkOrder", () => {
     expect(fixture.waitingNotes[0]?.cta?.label).toBe("Review PR #6812");
     expect(fixture.footer.note?.headline).toBe("Waiting for user review");
     expect(fixture.footer.attentionCard).toBe(true);
-    expect(fixture.footer.actions.map((action) => action.label)).toEqual(["Reject", "Approve"]);
+    expect(fixture.footer.actions.map((action) => action.label)).toEqual(["Close as not done", "Mark as done"]);
     expect(fixture.checks).toEqual([]);
   });
 
@@ -1014,7 +1014,7 @@ describe("splitRunFixtureForWorkOrder", () => {
     expect(fixture.waitingNotes[0]?.text).toBe(SPLIT_RUN_FAILED_NOTE_TEXT);
     expect(fixture.waitingNotes[0]?.cta?.label).toBe("View run details");
     expect(fixture.footer.attentionCard).toBe(true);
-    expect(fixture.footer.actions.map((action) => action.label)).toEqual(["Reject", "Rerun"]);
+    expect(fixture.footer.actions.map((action) => action.label)).toEqual(["Close as not done", "Rerun"]);
     expect(fixture.checks).toEqual([]);
   });
 
@@ -1198,7 +1198,7 @@ describe("splitRunFixtureForWorkOrder", () => {
     expect(fixture.phases.at(-1)?.status).toBe("cancelled");
     expect(splitRunStatusLabel(fixture.phases.at(-1)!.status)).toBe("Stopped");
     expect(fixture.footerTone).toBe("stopped");
-    expect(fixture.footer.actions.map((action) => action.label)).toEqual(["Reject", "Rerun"]);
+    expect(fixture.footer.actions.map((action) => action.label)).toEqual(["Close as not done", "Rerun"]);
     expect(fixture.footer.note?.cta).toBeUndefined();
     expect(fixture.waitingNotes[0]?.cta).toBeUndefined();
   });
@@ -1509,7 +1509,11 @@ describe("line board work-order examples", () => {
     expect(fixture.footer.note?.text).toContain("Continue fixes or review the pull request");
     expect(fixture.footer.note?.cta?.label).toBe("Review PR #6812");
     expect(fixture.waitingNotes[0]?.headline).toBe("Automatic fixes did not succeed");
-    expect(fixture.footer.actions.map((action) => action.label)).toEqual(["Continue fixes", "Reject", "Approve"]);
+    expect(fixture.footer.actions.map((action) => action.label)).toEqual([
+      "Continue fixes",
+      "Close as not done",
+      "Mark as done",
+    ]);
     expect(fixture.footer.continueFixes).toEqual({ pullRequestId: "pr-6812", runId: "run-paused" });
   });
 
@@ -1794,7 +1798,7 @@ describe("line board work-order examples", () => {
 
     expect(fixture.footer.note?.headline).toBe("SuperPlane is currently analyzing this task");
     expect(fixture.footer.actions.map((action) => action.label)).toEqual(["Archive", "Start"]);
-    expect(fixture.footer.actions.map((action) => action.label)).not.toContain("Reject");
+    expect(fixture.footer.actions.map((action) => action.label)).not.toContain("Close as not done");
   });
 
   // Scoring runs on the task before a line plans it. The log must read
