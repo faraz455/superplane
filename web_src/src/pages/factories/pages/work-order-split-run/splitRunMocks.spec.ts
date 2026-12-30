@@ -1223,8 +1223,8 @@ describe("splitRunFixtureForWorkOrder", () => {
       body: DRAFT_WORK_ORDER.description,
     });
     expect(backlog?.stream[0]?.artifact?.data).toMatchObject({ name: "description.md" });
-    expect(fixture.footer.note?.headline).toBe("This task is ready to start");
-    expect(fixture.footer.note?.text).toContain("Then click Start to send it to the line.");
+    expect(fixture.footer.note?.headline).toBe("This task has no analysis result yet");
+    expect(fixture.footer.note?.text).toContain("start the task without a plan");
   });
 
   it("logs GitHub ingest as the backlog source", () => {
@@ -1325,8 +1325,8 @@ describe("splitRunFixtureForWorkOrder", () => {
       body: OPEN_WORK_ORDER.description,
     });
     expect(fixture.waitingNotes).toEqual([]);
-    expect(fixture.footer.note?.headline).toBe("This task is ready to start");
-    expect(fixture.footer.note?.text).toContain("Then click Start to send it to the line.");
+    expect(fixture.footer.note?.headline).toBe("This task has no analysis result yet");
+    expect(fixture.footer.note?.text).toContain("start the task without a plan");
     expect(fixture.footer.actions.map((action) => action.label)).toEqual(["Archive", "Start"]);
   });
 

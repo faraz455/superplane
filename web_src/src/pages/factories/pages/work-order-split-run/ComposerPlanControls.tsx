@@ -22,8 +22,8 @@ const SCORE_TEST_IDS = {
   confidence: "split-run-intent-composer-confidence",
 } as const;
 
-/** The verdict text repeats the button for pending and ready, so only warnings keep it. */
-const VERDICT_WITH_TEXT: readonly DraftReadinessTone[] = ["blocked", "caution"];
+/** The verdict text repeats the button for ready, so only the other results keep it. */
+const VERDICT_WITH_TEXT: readonly DraftReadinessTone[] = ["blocked", "caution", "pending"];
 
 /**
  * Decision strip above the refine composer. Row one is the verdict alone.
@@ -63,6 +63,7 @@ export function ComposerPlanStack({
     clarity: showClarity ? clarity?.score : undefined,
     confidence: showConfidence ? confidence?.score : undefined,
     isAnalyzing: analyzing,
+    hasPlan: canTogglePlan,
   });
   const showControls = canTogglePlan || Boolean(modelSelect) || Boolean(actions);
   return (

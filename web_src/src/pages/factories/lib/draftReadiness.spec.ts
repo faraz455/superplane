@@ -17,6 +17,15 @@ describe("draftReadiness", () => {
     expect(draftReadiness({})).toEqual({ tone: "pending", ...DRAFT_READINESS_NOTES.pending });
   });
 
+  it("does not call a task without a result ready", () => {
+    expect(DRAFT_READINESS_NOTES.pending.headline).toBe("This task has no analysis result yet");
+    expect(DRAFT_READINESS_SHORT_LABEL.pending).toBe("No result");
+  });
+
+  it("is ready when a plan exists and the scores are off", () => {
+    expect(draftReadiness({ hasPlan: true })).toEqual({ tone: "ready", ...DRAFT_READINESS_NOTES.ready });
+  });
+
   it("blocks when Clarity is 2 or lower", () => {
     expect(draftReadiness({ clarity: 2, confidence: 5 })).toEqual({
       tone: "blocked",
@@ -91,7 +100,7 @@ describe("liveDraftReadiness", () => {
 describe("startEmphasisForTone", () => {
   it("fills Start only when the verdict says go", () => {
     expect(startEmphasisForTone("ready")).toBe("filled");
-    expect(startEmphasisForTone("pending")).toBe("filled");
+    expect(startEmphasisForTone("pending")).toBe("outline");
     expect(startEmphasisForTone("caution")).toBe("outline");
     expect(startEmphasisForTone("blocked")).toBe("outline");
     expect(startEmphasisForTone("analyzing")).toBe("outline");

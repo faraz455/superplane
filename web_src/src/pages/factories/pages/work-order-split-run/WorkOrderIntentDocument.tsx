@@ -146,6 +146,7 @@ function planningReadiness(analysis: IntentAnalysisChat) {
     clarity: analysis.showClarity !== false ? analysis.clarity?.score : undefined,
     confidence: analysis.showConfidence !== false ? analysis.confidence?.score : undefined,
     scoreMax: analysis.confidence?.maxScore,
+    hasPlan: Boolean(analysis.canTogglePlan),
     isAnalyzing:
       analysis.isAnalyzing || analysis.view.machineStatus === "starting" || analysis.view.machineStatus === "running",
   });

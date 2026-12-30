@@ -19,6 +19,8 @@ export type DraftReadinessInput = {
   clarity?: number;
   confidence?: number;
   isAnalyzing?: boolean;
+  /** A plan without scores is ready, for example when Planning has its scores off. */
+  hasPlan?: boolean;
   /** Top of the scale the scores use: 5 for legacy scores, 3 for review scores. */
   scoreMax?: number;
 };
@@ -40,8 +42,8 @@ export const DRAFT_READINESS_NOTES = {
     text: "Wait for the analysis to finish. Or click Start to send this task to the line now.",
   },
   pending: {
-    headline: "This task is ready to start",
-    text: "Review the summary and the plan. Then click Start to send it to the line.",
+    headline: "This task has no analysis result yet",
+    text: "Tell the agent more in the chat for better results, or start the task without a plan.",
   },
   unclear: {
     headline: "This task is not ready to start",
@@ -64,7 +66,7 @@ export const DRAFT_READINESS_NOTES = {
 /** One or two words for the board card. The full headline is in the tooltip. */
 export const DRAFT_READINESS_SHORT_LABEL: Record<DraftReadinessTone, string> = {
   analyzing: "Analyzing",
-  pending: "Ready",
+  pending: "No result",
   blocked: "Not ready",
   caution: "Review",
   ready: "Ready",
@@ -74,7 +76,7 @@ export type StartEmphasis = "filled" | "outline";
 
 /** Start is filled only when the verdict says go. Other tones keep it available but quiet. */
 export function startEmphasisForTone(tone: DraftReadinessTone): StartEmphasis {
-  return tone === "ready" || tone === "pending" ? "filled" : "outline";
+  return tone === "ready" ? "filled" : "outline";
 }
 
 function withTone(tone: DraftReadinessTone, note: DraftReadinessNote): DraftReadiness {
@@ -93,8 +95,11 @@ export function liveDraftReadiness(input: DraftReadinessInput): DraftReadiness {
 export function draftReadiness(input: DraftReadinessInput): DraftReadiness {
   const { clarity, confidence } = input;
   if (clarity == null && confidence == null) {
-    return input.isAnalyzing
-      ? withTone("analyzing", DRAFT_READINESS_NOTES.analyzing)
+    if (input.isAnalyzing) {
+      return withTone("analyzing", DRAFT_READINESS_NOTES.analyzing);
+    }
+    return input.hasPlan
+      ? withTone("ready", DRAFT_READINESS_NOTES.ready)
       : withTone("pending", DRAFT_READINESS_NOTES.pending);
   }
   const { low, mid } = scoreThresholds(input.scoreMax);
