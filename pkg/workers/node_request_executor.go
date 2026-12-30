@@ -160,6 +160,9 @@ func (e *NodeRequestExecutor) execute(
 	if err != nil {
 		contexts.ApplyFileBindCleanups(pendingFileBindCleanups, err)
 		logger.Errorf("Error locking and processing request: %v", err)
+		if delayErr := e.delayFailedRequest(request.ID); delayErr != nil {
+			logger.Errorf("Error delaying failed request: %v", delayErr)
+		}
 		return err
 	}
 
@@ -199,6 +202,22 @@ func (e *NodeRequestExecutor) execute(
 	runCancellations.Publish()
 
 	return nil
+}
+
+// delayFailedRequest plans the next attempt in its own transaction, because the
+// error rolled back the transaction of the request. A request that is not due
+// keeps its schedule: a person ran it before its time.
+func (e *NodeRequestExecutor) delayFailedRequest(requestID uuid.UUID) error {
+	return database.Conn().Transaction(func(tx *gorm.DB) error {
+		request, err := models.LockNodeRequest(tx, requestID)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return request.DelayFailedAction(tx)
+	})
 }
 
 func (e *NodeRequestExecutor) processVisualEvidenceCapture(request models.CanvasNodeRequest) error {

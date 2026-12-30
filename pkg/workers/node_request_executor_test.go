@@ -700,6 +700,46 @@ func Test__NodeRequestExecutor_MissingInvokeActionSpec(t *testing.T) {
 	assert.False(t, executionConsumer.HasReceivedMessage())
 }
 
+func Test__NodeRequestExecutor_WaitsLongerAfterEachFailedHook(t *testing.T) {
+	r := support.Setup(t)
+	defer r.Close()
+	db := database.DB(t.Context())
+	componentName := "failing_poll_" + uuid.New().String()
+	canvas, _ := support.CreateCanvas(t, r.Organization.ID, r.User, []models.CanvasNode{{
+		NodeID: "checks", Type: models.NodeTypeComponent,
+		Ref: datatypes.NewJSONType(models.NodeRef{Component: &models.ComponentRef{Name: componentName}}),
+	}}, nil)
+	event := support.EmitCanvasEventForNode(t, canvas.ID, "checks", "default", nil)
+	execution := support.CreateNodeExecutionWithConfiguration(t, canvas.ID, "checks", event.ID, event.ID, map[string]any{})
+	r.Registry.Actions[componentName] = impl.NewDummyAction(impl.DummyActionOptions{
+		Name: componentName, Hooks: []core.Hook{{Name: "evaluate", Type: core.HookTypeInternal}},
+		HandleHookFunc: func(core.ActionHookContext) error { return errors.New("no network") },
+	})
+	spec := models.NodeExecutionRequestSpec{InvokeAction: &models.InvokeAction{ActionName: "evaluate", Parameters: map[string]any{"task_id": "a"}}}
+	due := time.Now().Add(-time.Minute)
+	require.NoError(t, execution.CreateRequest(db, models.NodeRequestTypeInvokeAction, spec, &due))
+	var request models.CanvasNodeRequest
+	require.NoError(t, db.Where("execution_id = ?", execution.ID).First(&request).Error)
+	executor := NewNodeRequestExecutor(r.Encryptor, r.Registry, "", r.AuthService)
+
+	for _, delay := range []time.Duration{5 * time.Second, 10 * time.Second, 20 * time.Second} {
+		require.ErrorContains(t, executor.Execute(request), "no network")
+		stored, err := models.FindCanvasNodeRequest(db, request.ID)
+		require.NoError(t, err)
+		assert.Equal(t, models.NodeExecutionRequestStatePending, stored.State)
+		assert.Equal(t, map[string]any{"task_id": "a"}, stored.Spec.Data().InvokeAction.Parameters)
+		assert.WithinDuration(t, time.Now().Add(delay), stored.RunAt, 3*time.Second)
+		require.NoError(t, db.Model(stored).Update("run_at", due).Error)
+	}
+
+	later := time.Now().Add(time.Hour).Truncate(time.Second)
+	require.NoError(t, db.Model(&request).Update("run_at", later).Error)
+	require.ErrorContains(t, executor.RunNow(request), "no network")
+	stored, err := models.FindCanvasNodeRequest(db, request.ID)
+	require.NoError(t, err)
+	assert.WithinDuration(t, later, stored.RunAt, time.Second, "a request that is not due keeps its schedule")
+}
+
 func Test__NodeRequestExecutor_NonExistentTrigger(t *testing.T) {
 	r := support.Setup(t)
 	defer r.Close()

@@ -20,6 +20,9 @@ const (
 
 	NodeExecutionRequestStatePending   = "pending"
 	NodeExecutionRequestStateCompleted = "completed"
+
+	nodeRequestRetryDelay    = 5 * time.Second
+	nodeRequestRetryDelayMax = 5 * time.Minute
 )
 
 type CanvasNodeRequest struct {
@@ -62,6 +65,8 @@ type VisualEvidenceCaptureRequest struct {
 type InvokeAction struct {
 	ActionName string         `json:"action_name"`
 	Parameters map[string]any `json:"parameters"`
+	// FailedAttempts counts the calls that returned an error.
+	FailedAttempts int `json:"failed_attempts,omitempty"`
 }
 
 func LockNodeRequest(tx *gorm.DB, id uuid.UUID) (*CanvasNodeRequest, error) {
@@ -176,6 +181,24 @@ func (r *CanvasNodeRequest) Reschedule(tx *gorm.DB, runAt time.Time) error {
 		"updated_at": now,
 		"spec":       r.Spec,
 	}).Error
+}
+
+// DelayFailedAction plans the next call of an action that returned an error.
+// The delay grows with each error, so an action that cannot work does not run
+// every second.
+func (r *CanvasNodeRequest) DelayFailedAction(tx *gorm.DB) error {
+	delay := nodeRequestRetryDelayMax
+	spec := r.Spec.Data()
+	if spec.InvokeAction != nil {
+		action := *spec.InvokeAction
+		if action.FailedAttempts < 6 {
+			delay = min(nodeRequestRetryDelay<<action.FailedAttempts, nodeRequestRetryDelayMax)
+		}
+		action.FailedAttempts++
+		spec.InvokeAction = &action
+		r.Spec = datatypes.NewJSONType(spec)
+	}
+	return r.Reschedule(tx, time.Now().Add(delay))
 }
 
 func (c *CanvasNode) CreateVisualEvidenceCaptureRequest(
