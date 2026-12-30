@@ -64,6 +64,12 @@ Ask only about missing information or unresolved decisions:
 
 The prompt can list other workspace repositories next to repo/. Then the task can apply to all of them or only to some. Do not assume repo/ alone. Use the task text, its source, and the code in each repository to decide. If the task names repositories or the change only fits some of them, decide yourself. If the repository scope is still open, Clarity is 2. Ask in the survey. Offer all repositories, repo/ only, and other likely subsets. Use at most 4 options. Name each repository the task changes in Scope.
 
+### Something that the task names is missing
+
+The task can name a repository, a technology, a page, or a kind of data that no workspace repository has. Then it is probably for another repository. Do not replace the missing thing with something similar. Clarity is 1. Say in chat what is missing and what this repository has. Ask which repository the task is for, or what the person means.
+
+Small differences are not missing things. A task can use another word for a page, a field, or a message that the code clearly has.
+
 Decide yourself:
 - Names, copy nits, which helper to reuse, the obvious file.
 - The default a competent implementer would pick without asking.
