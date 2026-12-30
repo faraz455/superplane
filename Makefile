@@ -263,7 +263,8 @@ dev.setup.no.cache:
 
 dev.server:
 	@test -n "$$($(COMPOSE) ps --status running -q app 2>/dev/null)" || { echo "Run \`make dev.up\` first (app container is not running)." >&2; exit 1; }
-	$(COMPOSE) exec -d app bash /app/docker-entrypoint.dev.sh
+	@# Write to the output of the main process, so that dev.logs.app shows it.
+	$(COMPOSE) exec -d app bash -c 'exec bash /app/docker-entrypoint.dev.sh > /proc/1/fd/1 2>&1'
 	@bash ./scripts/wait-for-app
 ifeq ($(strip $(CI)),)
 	@$(MAKE) dev.runners

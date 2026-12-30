@@ -72,7 +72,8 @@ make dev.server    # Start air, Vite, and the Docker Fleet Manager
 
 After the first setup, run `make dev.up` when the stack is not running, then
 `make dev.server` to start air, Vite, and the workers (use
-`make dev.server.fg` for foreground logs). Re-run `make dev.setup` when you
+`make dev.server.fg` for foreground logs, or `make dev.logs.app` to follow
+the background logs). Re-run `make dev.setup` when you
 need a fresh `npm install`, codegen, or migrations.
 
 The services start again when Docker or your computer restarts. The server

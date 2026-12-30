@@ -1,5 +1,13 @@
+# Keep at most 100 MB of logs for each container.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
 services:
   app:
+    logging: *logging
     build:
       context: .
       target: dev
@@ -211,6 +219,7 @@ services:
       - runner-active-log-data:/var/lib/superplane/active-runner-logs
 
   otel:
+    logging: *logging
     image: otel/opentelemetry-collector-contrib:0.110.0
     profiles: [dev]
     command: ["--config=/etc/otel-collector-config.yaml"]
@@ -221,6 +230,7 @@ services:
       - ${OTEL_HTTP_PORT:-4318}:${OTEL_HTTP_PORT:-4318}
 
   db:
+    logging: *logging
     image: postgres:17.5
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -234,6 +244,7 @@ services:
       retries: 5
 
   pgweb:
+    logging: *logging
     image: sosedoff/pgweb
     profiles: [dev]
     environment:
@@ -247,6 +258,7 @@ services:
         condition: service_healthy
 
   rabbitmq:
+    logging: *logging
     image: rabbitmq:3.8.17-management-alpine
     volumes:
       - ./scripts/docker/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
@@ -281,6 +293,7 @@ services:
     command: ["--help"]
 
   fleet-manager:
+    logging: *logging
     profiles: [local-runner]
     image: superplane-fleet-manager-local:dev
     build:
