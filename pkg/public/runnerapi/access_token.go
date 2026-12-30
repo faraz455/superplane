@@ -34,6 +34,10 @@ func (s *Server) issueTaskAccessToken(w http.ResponseWriter, r *http.Request) {
 	}
 	db := database.DB(r.Context())
 	task, err := models.FindRunnerTask(db, id)
+	if err != nil && !errors.Is(err, models.ErrRunnerTaskNotFound) {
+		writeError(w, http.StatusInternalServerError, "runner task is unavailable")
+		return
+	}
 	if err != nil || task.RunnerID == nil || *task.RunnerID != runner.ID || task.FleetID != runner.FleetID {
 		writeError(w, http.StatusNotFound, "runner task not found")
 		return

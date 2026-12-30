@@ -21,6 +21,10 @@ const CursorSubscriptionPath = "/runner/v1/cursor-subscription"
 const CursorSubscriptionProxyEnvironment = "SUPERPLANE_CURSOR_SUBSCRIPTION_PROXY"
 const CursorSubscriptionCapability = "cursor_subscription_proxy_v1"
 
+// CredentialRenewalError is the task error when the runner lost its access to
+// SuperPlane. It says nothing about the work of the agent.
+const CredentialRenewalError = "SuperPlane runner credentials could not be renewed"
+
 type RunnerAccessToken struct {
 	Token                   string    `json:"token"`
 	CursorSubscriptionToken string    `json:"cursor_subscription_token,omitempty"`

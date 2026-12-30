@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/superplanehq/superplane/pkg/core"
+	"github.com/superplanehq/superplane/pkg/runners/api"
 	"github.com/superplanehq/superplane/test/support/contexts"
 )
 
@@ -84,6 +85,9 @@ func TestTaskFailureReasonWithoutARecordedCause(t *testing.T) {
 		map[string]any{"executionTimeoutSeconds": 3600})
 	assert.Equal(t, failureTimeout, timeout.Kind)
 	assert.Contains(t, timeout.Message(), "60 minutes")
+
+	connection := taskFailureReason(&core.RunnerTask{State: "failed", ErrorMessage: api.CredentialRenewalError}, claudeFinishedEventType, nil)
+	assert.Equal(t, failureTemporary, connection.Kind)
 
 	unknown := taskFailureReason(&core.RunnerTask{State: "failed", ErrorMessage: "exit code 128"}, claudeFinishedEventType, nil)
 	assert.Equal(t, failureOther, unknown.Kind)

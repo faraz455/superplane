@@ -17,7 +17,11 @@ import (
 const tokenFileEnvironment = "SUPERPLANE_RUNNER_TOKEN_FILE"
 const dockerCredentialMount = "/superplane-credentials"
 
-var errCredentialRenewal = errors.New("SuperPlane runner credentials could not be renewed")
+// Renewal reads the wall clock at this interval. A timer alone is late after
+// the host slept, because timers do not count the time of the sleep.
+const credentialCheckInterval = 5 * time.Second
+
+var errCredentialRenewal = errors.New(api.CredentialRenewalError)
 
 func (a *Agent) requestTaskAccessToken(ctx context.Context, taskID string) (*api.RunnerAccessToken, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -49,13 +53,18 @@ func (a *Agent) requestTaskAccessToken(ctx context.Context, taskID string) (*api
 		return nil, false, errCredentialRenewal
 	}
 	if !credential.ExpiresAt.After(time.Now()) {
-		return nil, false, credentialExpiryError(&credential)
+		// The host can sleep while the response is on its way.
+		return nil, !deadlinePassed(&credential), credentialExpiryError(&credential)
 	}
 	return &credential, false, nil
 }
 
+func deadlinePassed(credential *api.RunnerAccessToken) bool {
+	return !credential.ExecutionDeadline.IsZero() && !time.Now().Before(credential.ExecutionDeadline)
+}
+
 func credentialExpiryError(credential *api.RunnerAccessToken) error {
-	if !credential.ExecutionDeadline.IsZero() && !time.Now().Before(credential.ExecutionDeadline) {
+	if deadlinePassed(credential) {
 		return context.DeadlineExceeded
 	}
 	return errCredentialRenewal
@@ -211,30 +220,28 @@ func prepareToolCredentials(task *api.TaskPayload, token string, isolation *Task
 	return directory, nil
 }
 
+// renewTaskCredentials keeps the credentials of the task valid until the
+// execution deadline. An expired credential is not the end of the task. The
+// runner authenticates the renewal with its own credential, so renewal works
+// again after the host slept or the API was unavailable.
 func (a *Agent) renewTaskCredentials(ctx context.Context, taskID, directory string, proxy *subscriptionProxy, credential *api.RunnerAccessToken) error {
-	delay := time.Until(credential.ExpiresAt) * 3 / 5
+	next := renewalTime(credential)
 	for {
-		timer := time.NewTimer(delay)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
+		if !waitForWallClock(ctx, next) {
 			return nil
-		case <-timer.C:
 		}
-		if !credential.ExpiresAt.After(time.Now()) {
+		if deadlinePassed(credential) {
 			return credentialExpiryError(credential)
 		}
-		attempt, stop := context.WithDeadline(ctx, credential.ExpiresAt)
-		renewed, retry, err := a.requestTaskAccessToken(attempt, taskID)
-		stop()
+		renewed, retry, err := a.requestTaskAccessToken(ctx, taskID)
 		if ctx.Err() != nil {
 			return nil
 		}
 		if err != nil {
-			if !retry || !credential.ExpiresAt.After(time.Now()) {
+			if !retry {
 				return credentialExpiryError(credential)
 			}
-			delay = min(5*time.Second, time.Until(credential.ExpiresAt))
+			next = beforeDeadline(credential, time.Now().Add(credentialCheckInterval))
 			continue
 		}
 		if directory != "" {
@@ -251,12 +258,40 @@ func (a *Agent) renewTaskCredentials(ctx context.Context, taskID, directory stri
 			}
 			proxy.grant.Store(renewed)
 		}
-		previousExpiry := credential.ExpiresAt
 		credential = renewed
-		delay = time.Until(credential.ExpiresAt) * 3 / 5
-		// At the task deadline, renewal cannot extend the credential.
-		if !credential.ExpiresAt.After(previousExpiry) {
-			delay = time.Until(credential.ExpiresAt)
+		next = renewalTime(credential)
+	}
+}
+
+// renewalTime is after 3/5 of the remaining life. At the task deadline,
+// renewal cannot extend the credential, so it is the deadline.
+func renewalTime(credential *api.RunnerAccessToken) time.Time {
+	if !credential.ExecutionDeadline.IsZero() && !credential.ExpiresAt.Before(credential.ExecutionDeadline) {
+		return credential.ExecutionDeadline
+	}
+	return credential.ExpiresAt.Add(-time.Until(credential.ExpiresAt) * 2 / 5)
+}
+
+func beforeDeadline(credential *api.RunnerAccessToken, at time.Time) time.Time {
+	if !credential.ExecutionDeadline.IsZero() && at.After(credential.ExecutionDeadline) {
+		return credential.ExecutionDeadline
+	}
+	return at
+}
+
+// waitForWallClock is false when the context ends first.
+func waitForWallClock(ctx context.Context, at time.Time) bool {
+	at = at.Round(0) // Compare the wall clock, not the monotonic clock.
+	for {
+		timer := time.NewTimer(min(credentialCheckInterval, time.Until(at)))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return false
+		case <-timer.C:
+		}
+		if !time.Now().Before(at) {
+			return true
 		}
 	}
 }

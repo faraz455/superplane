@@ -79,9 +79,13 @@ func (a *Agent) startCursorProxy(credential *api.RunnerAccessToken) (*subscripti
 	}
 	queue := cursorAppendQueue{stream: newCursorStream()}
 	p.server = &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.RawQuery != "" || r.URL.RawPath != "" || r.Method != cursor.Method(r.URL.Path) || !p.grant.Load().ExpiresAt.After(time.Now()) ||
+		if r.URL.RawQuery != "" || r.URL.RawPath != "" || r.Method != cursor.Method(r.URL.Path) ||
 			subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+session)) != 1 {
 			http.NotFound(w, r)
+			return
+		}
+		if p.expired() {
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
 		if r.URL.Path == cursor.Stream || r.URL.Path == cursor.Bidi {

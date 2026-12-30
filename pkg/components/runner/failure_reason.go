@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/superplanehq/superplane/pkg/core"
+	"github.com/superplanehq/superplane/pkg/runners/api"
 )
 
 const claudeFinishedEventType = "runnerClaudeCode.finished"
@@ -101,6 +102,14 @@ func taskFailureReason(task *core.RunnerTask, finishedEventType string, configur
 	}
 	if strings.Contains(task.ErrorMessage, "timed out") {
 		return timeoutFailure(configuration)
+	}
+
+	if strings.Contains(task.ErrorMessage, api.CredentialRenewalError) {
+		return &failureReason{
+			Kind:    failureTemporary,
+			Summary: "The runner lost its connection to SuperPlane.",
+			Advice:  "Retry the run.",
+		}
 	}
 
 	failure := recordedTaskFailure(task.Result)

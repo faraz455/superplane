@@ -69,10 +69,16 @@ func (a *Agent) startClaudeSubscriptionProxy(credential *api.RunnerAccessToken) 
 		Handler: http.StripPrefix(prefix, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
 			case "/v1/messages", "/v1/messages/count_tokens", "/usage":
-				if r.Method == http.MethodPost && proxy.grant.Load().ExpiresAt.After(time.Now()) {
-					upstream.ServeHTTP(w, r)
+				if r.Method != http.MethodPost {
+					break
+				}
+				if proxy.expired() {
+					// The runner renews the grant. Claude Code repeats the request.
+					http.Error(w, "Claude subscription grant is being renewed", http.StatusServiceUnavailable)
 					return
 				}
+				upstream.ServeHTTP(w, r)
+				return
 			}
 			http.NotFound(w, r)
 		})),
@@ -81,6 +87,10 @@ func (a *Agent) startClaudeSubscriptionProxy(credential *api.RunnerAccessToken) 
 		go func() { _ = proxy.server.Serve(listener) }()
 	}
 	return proxy, nil
+}
+
+func (p *subscriptionProxy) expired() bool {
+	return !p.grant.Load().ExpiresAt.After(time.Now())
 }
 
 func (p *subscriptionProxy) close() {
