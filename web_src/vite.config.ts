@@ -61,7 +61,8 @@ export default defineConfig(() => {
       headers: !isProduction ? { "X-Robots-Tag": "noindex" } : undefined,
       watch: {
         usePolling: true,
-        interval: 1000,
+        // Each check reads the status of about 5,000 files.
+        interval: 2000,
       },
       proxy: {
         // Preserve the browser-facing host for the API's Origin check.

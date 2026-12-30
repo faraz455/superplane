@@ -270,15 +270,14 @@ services:
       - ${DEV_BIND_ADDRESS:-127.0.0.1}:${RABBITMQ_MANAGEMENT_PORT:-15672}:${RABBITMQ_MANAGEMENT_PORT:-15672}
     restart: unless-stopped
     healthcheck:
-      test: rabbitmq-diagnostics -q ping
-      interval: 3s
-      # The ping starts a full Erlang CLI each time. On loaded CI runners
-      # it can take longer than 3s, which counts as a failed check.
-      timeout: 10s
+      # Check that RabbitMQ accepts connections. rabbitmq-diagnostics starts a
+      # full Erlang CLI for each check, which keeps an idle computer busy.
+      test: ["CMD", "nc", "-z", "127.0.0.1", "5672"]
+      interval: 5s
+      timeout: 5s
       # Allow time for RabbitMQ to boot on loaded CI runners. Without a
       # start period, a slow boot marks the container unhealthy and fails
-      # every dependent service. Allow enough failed checks to survive
-      # slow pings during long setup steps.
+      # every dependent service.
       start_period: 30s
       retries: 20
 
