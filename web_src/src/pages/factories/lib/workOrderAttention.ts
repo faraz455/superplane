@@ -1,7 +1,8 @@
-import { CircleCheck, CircleX, LoaderCircle, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, LoaderCircle, type LucideIcon } from "lucide-react";
 
-import type { FactoriesWorkOrder, FactoriesWorkOrderExecution } from "@/api-client";
+import type { FactoriesWorkOrder, FactoriesWorkOrderExecution, FactoriesWorkOrderSummary } from "@/api-client";
 
+import { verificationGap } from "./verificationResult";
 import { workOrderExecutionCreditFailure } from "./workOrderFailureReason";
 import { getWorkOrderDisplayStatus } from "./workOrderProgress";
 import { presentWorkOrderStatusNotes } from "./workOrderStatusNote";
@@ -13,6 +14,7 @@ export type WorkOrderAttentionReason =
   | "checks"
   | "checksPassed"
   | "fixesPaused"
+  | "verification"
   | "failed"
   | "stopped";
 
@@ -22,6 +24,7 @@ export const WORK_ORDER_ATTENTION_LABEL: Record<WorkOrderAttentionReason, string
   checks: "Waiting on status checks",
   checksPassed: "Status checks passed",
   fixesPaused: "Automatic fixes paused",
+  verification: "Verification not complete",
   failed: "Run failed",
   stopped: "Stopped",
 };
@@ -45,6 +48,7 @@ export const WORK_ORDER_ATTENTION_CHIP_CLASSNAME: Record<WorkOrderAttentionReaso
   checks: "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
   checksPassed: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   fixesPaused: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  verification: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
   failed: "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400",
   stopped: "border-slate-500/40 bg-slate-500/15 text-slate-800 dark:text-slate-300",
 };
@@ -55,6 +59,7 @@ export const STAGE_RUN_ATTENTION_CHIP_CLASSNAME: Record<WorkOrderAttentionReason
   checks: WORK_ORDER_CHIP_TONE.blue,
   checksPassed: WORK_ORDER_CHIP_TONE.green,
   fixesPaused: WORK_ORDER_CHIP_TONE.amber,
+  verification: WORK_ORDER_CHIP_TONE.amber,
   failed: WORK_ORDER_CHIP_TONE.red,
   stopped: WORK_ORDER_CHIP_TONE.slate,
 };
@@ -65,6 +70,7 @@ export const WORK_ORDER_ATTENTION_ICON: Record<WorkOrderAttentionReason, LucideI
   checks: LoaderCircle,
   checksPassed: CircleCheck,
   fixesPaused: CircleX,
+  verification: CircleAlert,
   failed: CircleX,
   stopped: CircleX,
 };
@@ -77,12 +83,13 @@ export const WORK_ORDER_ATTENTION_ICON: Record<WorkOrderAttentionReason, LucideI
  * on status checks and hides user review. A check handler at its attempt
  * limit is Automatic fixes paused and hides user review. A finished
  * passed check wait is Status checks passed. A visible status note is
- * Waiting for user review.
+ * Waiting for user review. A verification with a requirement that did not
+ * pass is Verification not complete.
  * Waiting with no note returns none. Other statuses return none.
  * The note body is not classified.
  */
 export function getWorkOrderAttentionReasons(
-  order: FactoriesWorkOrder,
+  order: FactoriesWorkOrder & Pick<FactoriesWorkOrderSummary, "checkScores">,
   options: {
     addressingFeedback?: boolean;
     waitingOnChecks?: boolean;
@@ -122,6 +129,9 @@ export function getWorkOrderAttentionReasons(
   }
   if (options.checksPassed) {
     reasons.push("checksPassed");
+  }
+  if (verificationGap(order.checkScores)) {
+    reasons.push("verification");
   }
   return reasons;
 }

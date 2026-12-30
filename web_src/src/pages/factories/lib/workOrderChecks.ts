@@ -105,6 +105,7 @@ const CHECK_RESULT_LABEL: Record<string, Record<WorkOrderCheckLevel, string>> = 
   "security-review": { positive: "Met", neutral: "Partial", caution: "Partial", critical: "Missed" },
   "correctness-review": { positive: "Pass", neutral: "Not assessed", caution: "Needs review", critical: "Fail" },
   "reversibility-review": { positive: "Easy", neutral: "Partial", caution: "Partial", critical: "Hard" },
+  verification: { positive: "Passed", neutral: "Not complete", caution: "Not complete", critical: "Failed" },
   clarity: { positive: "Clear", neutral: "Partial", caution: "Partial", critical: "Unclear" },
   complexity: { positive: "Easy", neutral: "Moderate", caution: "Moderate", critical: "Hard" },
   risk: { positive: "Low", neutral: "Moderate", caution: "Moderate", critical: "High" },

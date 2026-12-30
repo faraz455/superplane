@@ -40,6 +40,22 @@ describe("WorkOrderCard attention", () => {
     onOpen: vi.fn(),
   };
 
+  it("shows a chip when the verification is not complete", () => {
+    const order = {
+      ...waitingOrder,
+      checkScores: [{ key: "verification", name: "Verification", score: 5, maxScore: 6 }],
+    };
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <WorkOrderCard entry={buildWorkOrderListEntry(order, factory)} {...cardProps} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText("Verification not complete")).toBeInTheDocument();
+  });
+
   it("shows Waiting for user review when the task has a status note", () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

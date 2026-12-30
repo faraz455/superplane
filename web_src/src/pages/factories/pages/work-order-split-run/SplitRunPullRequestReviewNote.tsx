@@ -1,5 +1,5 @@
 import { Ellipsis, ExternalLink, GitPullRequest } from "lucide-react";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 
 import type { FactoriesFactoryPullRequest } from "@/api-client";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
   type PullRequestReviewCopy,
   type PullRequestReviewTarget,
 } from "./splitRunPullRequestReview";
+import { VerificationGapContext } from "./verificationGapContext";
 
 const MARK_CLASSNAME = "flex shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white";
 
@@ -153,7 +154,8 @@ function usePullRequestReviewCopy(
   const mergeability = useFactoryPullRequestMergeability(organizationId ?? "", factoryId ?? "", pullRequest?.id ?? "", {
     enabled,
   });
-  return pullRequestReviewCopy(enabled ? mergeability.data : undefined);
+  const hasVerificationGap = useContext(VerificationGapContext) !== undefined;
+  return pullRequestReviewCopy(enabled ? mergeability.data : undefined, hasVerificationGap);
 }
 
 function CompactPullRequestReviewNote({

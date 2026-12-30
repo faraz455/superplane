@@ -24,6 +24,8 @@ import { pullRequestLabel, pullRequestRepositoryLabel } from "../../../lib/workO
 import { WorkOrderArtifactInline } from "../../../WorkOrderArtifactInline";
 import { WorkOrderMergeableChip, WorkOrderPullRequestChip } from "../../../workOrders/WorkOrderPullRequestChip";
 import { useLiveHeaderSpendOverlay } from "../liveHeaderSpendContext";
+import { VerificationGapContext } from "../verificationGapContext";
+import { VERIFICATION_KEY, verificationGap } from "../../../lib/verificationResult";
 import { ConsoleCheckRows, PullRequestConfidence, StageReviewConfidence } from "./consoleCheckRows";
 import { ConsoleSummaryContext } from "./consoleSummaryContext";
 import { PullRequestChecksContext, PullRequestAssessmentFailuresContext } from "./pullRequestChecksContext";
@@ -97,75 +99,81 @@ export function ConsoleSummaryPanel({
     <aside className="lg:sticky lg:top-0 lg:self-start" data-testid="redesign-console-summary">
       <PullRequestAssessmentFailuresContext.Provider value={panel.failedRepositories}>
         <PullRequestChecksContext.Provider value={panel.pullRequestChecks}>
-          <Frame variant="default" spacing="sm" stacked className={STAGE_PANEL}>
-            <FrameHeader>
-              <PanelStatusTitle status={outcome.status} label={outcome.statusLabel} />
-              {panel.showsStrip ? null : (
-                <FrameDescription className="text-[12.5px]">{outcome.headline}</FrameDescription>
-              )}
-            </FrameHeader>
-            <SummaryDecisionStrip
-              hasDecision={panel.hasDecision}
-              panelReview={panelReview}
-              decisionClassName={decisionStripClassName(fixture.footer, panel.decisionClassName)}
-              isLive={panel.isLive}
-              liveStage={panel.liveStage}
-              footer={fixture.footer}
-              actionBusy={actionBusy}
-              onStop={onStopLiveRun}
-            />
-            <StageReviewConfidence
-              pullRequests={panel.reviewedPullRequests}
-              showRepository={panel.showsPullRequestRepository}
-            />
-            <PanelPullRequests
-              pullRequests={panel.panelPullRequests}
-              checks={fixture.checks}
-              showRepository={panel.showsPullRequestRepository}
-            />
-            {panel.showsMergeChecks ? (
-              <FramePanel className="py-3">
-                <ConsoleCheckRows
-                  checks={panel.mergeChecks}
-                  groupByRepository
-                  summary={panel.mergeAssessmentFailed ? "Assessment failed" : undefined}
-                />
-              </FramePanel>
-            ) : null}
-            {panel.otherChecks.length > 0 ? (
-              <FramePanel className="py-3">
-                <ConsoleCheckRows
-                  checks={panel.otherChecks}
-                  title="Checks"
-                  testId="redesign-console-other-checks"
-                  defaultOpen
-                />
-              </FramePanel>
-            ) : null}
-            {panel.panelArtifacts.length > 0 ? (
-              <FramePanel className="flex flex-col gap-2 py-3" data-testid="redesign-console-artifacts">
-                <span className="text-[12px] font-medium text-muted-foreground">Artifacts</span>
-                {panel.panelArtifacts.map((artifact) => (
-                  <WorkOrderArtifactInline
-                    key={artifact.id}
-                    artifact={{ id: artifact.id, type: artifact.type ?? "", data: toArtifactDataRecord(artifact.data) }}
+          <VerificationGapContext.Provider value={panel.verification}>
+            <Frame variant="default" spacing="sm" stacked className={STAGE_PANEL}>
+              <FrameHeader>
+                <PanelStatusTitle status={outcome.status} label={outcome.statusLabel} />
+                {panel.showsStrip ? null : (
+                  <FrameDescription className="text-[12.5px]">{outcome.headline}</FrameDescription>
+                )}
+              </FrameHeader>
+              <SummaryDecisionStrip
+                hasDecision={panel.hasDecision}
+                panelReview={panelReview}
+                decisionClassName={decisionStripClassName(fixture.footer, panel.decisionClassName)}
+                isLive={panel.isLive}
+                liveStage={panel.liveStage}
+                footer={fixture.footer}
+                actionBusy={actionBusy}
+                onStop={onStopLiveRun}
+              />
+              <StageReviewConfidence
+                pullRequests={panel.reviewedPullRequests}
+                showRepository={panel.showsPullRequestRepository}
+              />
+              <PanelPullRequests
+                pullRequests={panel.panelPullRequests}
+                checks={fixture.checks}
+                showRepository={panel.showsPullRequestRepository}
+              />
+              {panel.showsMergeChecks ? (
+                <FramePanel className="py-3">
+                  <ConsoleCheckRows
+                    checks={panel.mergeChecks}
+                    groupByRepository
+                    summary={panel.mergeAssessmentFailed ? "Assessment failed" : undefined}
                   />
-                ))}
-              </FramePanel>
-            ) : null}
-            <ConsoleSummaryContext
-              labelControl={labelControl}
-              fixture={fixture}
-              duration={panel.duration}
-              spend={spend}
-              organizationId={organizationId}
-              assigneeIds={shownAssigneeIds}
-              owner={shownOwner}
-              canEditOwner={canEditOwner}
-              ownerBusy={ownerBusy}
-              onOwnerSave={onOwnerSave}
-            />
-          </Frame>
+                </FramePanel>
+              ) : null}
+              {panel.otherChecks.length > 0 ? (
+                <FramePanel className="py-3">
+                  <ConsoleCheckRows
+                    checks={panel.otherChecks}
+                    title="Checks"
+                    testId="redesign-console-other-checks"
+                    defaultOpen
+                  />
+                </FramePanel>
+              ) : null}
+              {panel.panelArtifacts.length > 0 ? (
+                <FramePanel className="flex flex-col gap-2 py-3" data-testid="redesign-console-artifacts">
+                  <span className="text-[12px] font-medium text-muted-foreground">Artifacts</span>
+                  {panel.panelArtifacts.map((artifact) => (
+                    <WorkOrderArtifactInline
+                      key={artifact.id}
+                      artifact={{
+                        id: artifact.id,
+                        type: artifact.type ?? "",
+                        data: toArtifactDataRecord(artifact.data),
+                      }}
+                    />
+                  ))}
+                </FramePanel>
+              ) : null}
+              <ConsoleSummaryContext
+                labelControl={labelControl}
+                fixture={fixture}
+                duration={panel.duration}
+                spend={spend}
+                organizationId={organizationId}
+                assigneeIds={shownAssigneeIds}
+                owner={shownOwner}
+                canEditOwner={canEditOwner}
+                ownerBusy={ownerBusy}
+                onOwnerSave={onOwnerSave}
+              />
+            </Frame>
+          </VerificationGapContext.Provider>
         </PullRequestChecksContext.Provider>
       </PullRequestAssessmentFailuresContext.Provider>
     </aside>
@@ -226,7 +234,12 @@ function consolePanelFacts({
   const panelArtifacts = splitRunPanelArtifacts([...taskArtifacts, ...stageArtifacts], source).filter(
     (artifact) => !(hasPullRequest && isBranchArtifact(artifact)),
   );
+  const gap = verificationGap(fixture.checks);
   return {
+    verification: gap && {
+      gap,
+      report: panelArtifacts.find((artifact) => artifact.key === VERIFICATION_KEY),
+    },
     hasDecision,
     liveStage,
     isLive,

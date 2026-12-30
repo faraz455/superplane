@@ -69,9 +69,11 @@ export function openReviewPullRequests(
   );
 }
 
-export function multiplePullRequestReviewCopy(count: number): PullRequestReviewCopy {
+export function multiplePullRequestReviewCopy(count: number, hasVerificationGap = false): PullRequestReviewCopy {
   return {
-    headline: `${count} pull requests are ready for review`,
+    headline: hasVerificationGap
+      ? `${count} pull requests need a careful review`
+      : `${count} pull requests are ready for review`,
     closing: "This task closes when all pull requests are merged or closed.",
   };
 }
@@ -107,9 +109,13 @@ export interface PullRequestReviewCopy {
 /**
  * Headline and closing line for the review strip. The merge gate knows the
  * checks state, so while checks run or fail the strip says that instead of
- * calling the pull request ready.
+ * calling the pull request ready. The same is true for a requirement that the
+ * verification did not pass.
  */
-export function pullRequestReviewCopy(mergeability?: FactoriesFactoryPullRequestMergeability): PullRequestReviewCopy {
+export function pullRequestReviewCopy(
+  mergeability?: FactoriesFactoryPullRequestMergeability,
+  hasVerificationGap = false,
+): PullRequestReviewCopy {
   if (mergeability?.blockedReason === "BLOCKED_REASON_UNAVAILABLE") {
     return {
       headline: "Merge status is unavailable right now.",
@@ -134,11 +140,15 @@ export function pullRequestReviewCopy(mergeability?: FactoriesFactoryPullRequest
       closing: "Resolve the conflicts on the pull request before merge.",
     };
   }
-  return { headline: PULL_REQUEST_REVIEW_COPY.headline, closing: PULL_REQUEST_REVIEW_COPY.closing };
+  return {
+    headline: hasVerificationGap ? PULL_REQUEST_REVIEW_COPY.verificationGap : PULL_REQUEST_REVIEW_COPY.headline,
+    closing: PULL_REQUEST_REVIEW_COPY.closing,
+  };
 }
 
 export const PULL_REQUEST_REVIEW_COPY = {
   headline: "The pull request is ready for review",
+  verificationGap: "The pull request needs a careful review",
   closing: "This task closes when the pull request is merged or closed.",
   moreActions: "More actions",
   merged: "The pull request is merged.",

@@ -1,3 +1,5 @@
+import { useContext } from "react";
+
 import type { FactoriesFactoryPullRequest } from "@/api-client";
 import { Button } from "@/components/ui/button";
 import { safeExternalUrl } from "@/lib/safeExternalUrl";
@@ -7,6 +9,7 @@ import { ReviewLinkButton, ReviewNoteCopy } from "./pullRequestReviewParts";
 import { STAGE_REVIEW_CARD } from "./redesign/stageBoardTone";
 import { SplitRunPullRequestStatus } from "./SplitRunPullRequestStatus";
 import { multiplePullRequestReviewCopy } from "./splitRunPullRequestReview";
+import { VerificationGapContext } from "./verificationGapContext";
 
 /**
  * A task with pull requests in several repositories: one compact row per
@@ -26,7 +29,7 @@ export function MultiPullRequestReviewNote({
   continueFixes?: () => void;
   actionBusy: boolean;
 }) {
-  const copy = multiplePullRequestReviewCopy(pullRequests.length);
+  const copy = multiplePullRequestReviewCopy(pullRequests.length, useContext(VerificationGapContext) !== undefined);
   return (
     <div className={STAGE_REVIEW_CARD} data-testid="split-run-attention-note" data-variant="pull-request">
       <ReviewNoteCopy copy={copy} />

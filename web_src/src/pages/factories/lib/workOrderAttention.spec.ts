@@ -136,6 +136,16 @@ describe("getWorkOrderAttentionReason", () => {
     expect(WORK_ORDER_ATTENTION_LABEL.checksPassed).toBe("Status checks passed");
   });
 
+  it("marks a waiting task whose verification did not pass each requirement", () => {
+    const verified = (score: number) => ({
+      ...order(),
+      checkScores: [{ key: "verification", name: "Verification", score, maxScore: 6 }],
+    });
+    expect(getWorkOrderAttentionReasons(verified(5))).toEqual(["verification"]);
+    expect(getWorkOrderAttentionReasons(verified(6))).toEqual([]);
+    expect(WORK_ORDER_ATTENTION_LABEL.verification).toBe("Verification not complete");
+  });
+
   it("labels an active PR-feedback run as Addressing PR comments", () => {
     expect(
       getWorkOrderAttentionReason(
