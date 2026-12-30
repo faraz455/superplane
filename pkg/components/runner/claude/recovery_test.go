@@ -211,6 +211,22 @@ fi
 	assert.Nil(t, run.failure(t))
 }
 
+func TestClaudeSendsALaterPromptAgainAfterATemporaryProviderError(t *testing.T) {
+	cli := `if [ "$(grep -c -- '--- call' "$SUPERPLANE_TASK_DIR/claude-calls")" -eq 2 ]; then
+  echo '{"type":"result","is_error":true,"session_id":"session-1","result":"API Error: 529 Overloaded"}'; exit 1
+fi
+` + claudeSuccess
+	config := recoverySteps("true")
+	config["steps"] = append(config["steps"].([]map[string]any), map[string]any{"name": "Verify", "type": "prompt", "prompt": "Verify the work."})
+	run := runTaskWithFakeCLI(t, cli, config, "SUPERPLANE_RECOVERY_DELAY_MS=10", "SUPERPLANE_RECOVERY_ATTEMPTS=2")
+
+	require.NoError(t, run.err, run.output)
+	calls := strings.Split(run.read(t, "claude-calls"), "--- call\n")[1:]
+	require.Len(t, calls, 3)
+	assert.Contains(t, calls[2], "Continue from where you stopped.")
+	assert.Contains(t, calls[2], "Verify the work.")
+}
+
 func TestClaudeStartsThePromptAgainWithoutASession(t *testing.T) {
 	cli := `if [ "$(grep -c -- '--- call' "$SUPERPLANE_TASK_DIR/claude-calls")" -lt 2 ]; then echo "connection error" >&2; exit 1; fi
 ` + claudeSuccess

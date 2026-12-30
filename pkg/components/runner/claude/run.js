@@ -423,6 +423,7 @@ function temporaryFailure(failure) {
 async function runPromptWithRecovery(promptFile, model, thinking) {
   const attempts = Number.parseInt(process.env[RECOVERY_ATTEMPTS_ENV], 10) || 0;
   const firstDelay = Number.parseInt(process.env[RECOVERY_DELAY_ENV], 10) || 30000;
+  const continuesSession = Boolean(readSessionID(process.env.SUPERPLANE_TASK_DIR));
   let file = promptFile;
   for (let retries = 0; ; retries += 1) {
     const exitCode = await runPrompt(file, model, thinking, retries);
@@ -432,13 +433,14 @@ async function runPromptWithRecovery(promptFile, model, thinking) {
     const delay = firstDelay * 4 ** retries;
     println(`Claude is temporarily not available. Continuing in ${Math.ceil(delay / 1000)} seconds (attempt ${retries + 1} of ${attempts}).`);
     await new Promise((resolve) => setTimeout(resolve, delay));
-    file = continuationPromptFile(promptFile);
+    file = continuationPromptFile(promptFile, continuesSession);
   }
 }
 
 // continuationPromptFile returns the same prompt when the next turn starts a
-// new session, which has no memory of the first one.
-function continuationPromptFile(promptFile) {
+// new session, which has no memory of the first one. A session that is older
+// than the prompt can have missed it, so the next turn sends it again.
+function continuationPromptFile(promptFile, continuesSession) {
   const taskDir = process.env.SUPERPLANE_TASK_DIR;
   if (!readSessionID(taskDir)) {
     fs.writeFileSync(path.join(taskDir, "prompt_count"), "0\n");
@@ -448,7 +450,8 @@ function continuationPromptFile(promptFile) {
     return promptFile;
   }
   const file = path.join(taskDir, "continue.txt");
-  fs.writeFileSync(file, `${CONTINUE_PROMPT}\n`);
+  const request = continuesSession ? `\nThis is the request again:\n\n${fs.readFileSync(promptFile, "utf8")}` : "";
+  fs.writeFileSync(file, `${CONTINUE_PROMPT}\n${request}`);
   return file;
 }
 
