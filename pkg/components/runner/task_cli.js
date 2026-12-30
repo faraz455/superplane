@@ -143,6 +143,14 @@ const COMMANDS = [
     line: (reported) => (reported ? "The agent reported that no change is necessary." : "The work can continue."),
   },
   {
+    // Only for a step between two agent steps, so agents get no tool for it.
+    words: ["task", "session", "new"],
+    usage: "superplane task session new",
+    flags: [],
+    run: (_input, client) => startNewSession(client.env),
+    line: () => "The next prompt starts a new agent session.",
+  },
+  {
     words: ["task", "artifact", "list"],
     usage: "superplane task artifact list [--type markdown|link|file]",
     flags: ["type"],
@@ -437,6 +445,17 @@ function pullRequestInput(input) {
   if (bodyFile) prepared.body = readText(bodyFile);
   if (prepared.directory) prepared.directory = path.resolve(prepared.directory);
   return prepared;
+}
+
+const SESSION_FILES = ["claude_session", "codex_session", "opencode_session", "cursor_session"];
+
+// startNewSession makes the next prompt start without the memory of the
+// earlier prompts. An agent that checks its own work repeats its own mistakes.
+function startNewSession(env) {
+  const taskDir = String(env.SUPERPLANE_TASK_DIR || "").trim();
+  if (!taskDir) throw new Error("SUPERPLANE_TASK_DIR is required");
+  for (const name of SESSION_FILES) fs.rmSync(path.join(taskDir, name), { force: true });
+  fs.writeFileSync(path.join(taskDir, "prompt_count"), "0\n");
 }
 
 // checkWork fails when the pull requests do not show the work of the task, or

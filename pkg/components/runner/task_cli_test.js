@@ -469,6 +469,7 @@ test("task help lists a command for every global tool", async () => {
     "superplane task pr open",
     "superplane task pr list",
     "superplane task pr check",
+    "superplane task session new",
     "superplane task work save",
     "superplane task work check",
     "superplane task move",
@@ -744,6 +745,19 @@ test("superplane task pr check fails with the reason that the server gives", asy
   assert.equal(await main(["task", "pr", "check"], env, fetchImpl, quiet, errors), 1);
   assert.equal(stderr, `${reason}\n`);
   assert.ok(urls.every((url) => url.endsWith("/api/v1/runner/task/pull-requests/access")));
+});
+
+test("superplane task session new makes the next prompt start without memory", async () => {
+  const taskDir = fs.mkdtempSync(path.join(os.tmpdir(), "sp-session-"));
+  fs.writeFileSync(path.join(taskDir, "prompt_count"), "3\n");
+  fs.writeFileSync(path.join(taskDir, "claude_session"), "old\n");
+  const quiet = { write() {} };
+
+  assert.equal(await main(["task", "session", "new"], { ...env, SUPERPLANE_TASK_DIR: taskDir }, fetch, quiet, quiet), 0);
+
+  assert.equal(fs.readFileSync(path.join(taskDir, "prompt_count"), "utf8"), "0\n");
+  assert.ok(!fs.existsSync(path.join(taskDir, "claude_session")));
+  fs.rmSync(taskDir, { recursive: true, force: true });
 });
 
 test("superplane task check list uses SUPERPLANE_TASK_ID when --task is omitted", async () => {

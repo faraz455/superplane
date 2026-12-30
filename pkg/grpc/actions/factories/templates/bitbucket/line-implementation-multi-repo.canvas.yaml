@@ -123,11 +123,15 @@ spec:
             command: |-
               # Stop when only a person can solve the problem.
               superplane task outcome check || exit 1
+              # The verification must not trust the memory of the implementation.
+              superplane task session new || exit 1
           - name: Verification
             type: prompt
             workingDirectory: repo
             prompt: |-
-              Verify the work of this task before the pull request opens. Assume that the change has a fault and try to find it. Reading the code is not a check. Run the software and use the results.
+              Verify the work of this task before the pull request opens. Another agent did the work, and you did not see how. Assume that the change has a fault and try to find it. Reading the code is not a check. Run the software and use the results.
+
+              The primary repository is the current working directory. The other workspace repositories, if any, are in ../context/<owner>/<name>. The work is on the current branch of each repository that has new commits. Start with git log and git diff against the default branch. Read AGENTS.md, CLAUDE.md, and the contribution documentation of each changed repository, and follow them. Keep the change focused: remove work that the task did not ask for.
 
               Task title: {{ task().title }}
 
@@ -172,7 +176,7 @@ spec:
 
               Task title: {{ task().title }}
 
-              1/ For each repository that you changed, call the SuperPlane open_pull_request tool. Use directory repo for the primary repository and context/<owner>/<name> for the other repositories. The tool pushes the branch and opens or updates the pull request on this task. If the tool is not available, run superplane task pr open --directory DIR --title TITLE --body-file FILE.
+              1/ For each repository that has new commits, call the SuperPlane open_pull_request tool. Use directory repo for the primary repository and context/<owner>/<name> for the other repositories. The tool pushes the branch and opens or updates the pull request on this task. If the tool is not available, run superplane task pr open --directory DIR --title TITLE --body-file FILE.
               2/ Do not push branches or open pull requests in another way.
               3/ When no repository has new commits, do not open a pull request. Reply in one sentence and stop.
 

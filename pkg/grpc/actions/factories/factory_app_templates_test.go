@@ -207,6 +207,7 @@ func requireVerificationBeforePullRequest(t *testing.T, agent *yaml.Node) {
 	}
 	assert.Contains(t, implementationStep(t, agent, "Implementation")["prompt"], "report_outcome")
 	assert.Contains(t, implementationStep(t, agent, "Check outcome")["command"], "superplane task outcome check || exit 1")
+	assert.Contains(t, implementationStep(t, agent, "Check outcome")["command"], "superplane task session new || exit 1")
 	prompt, _ := implementationStep(t, agent, "Verification")["prompt"].(string)
 	assert.Contains(t, prompt, "task().spec")
 	assert.Contains(t, prompt, "test-service restart")
