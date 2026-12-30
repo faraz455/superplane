@@ -42,6 +42,14 @@ These are the ports you can override per repo:
 | Base URL | `BASE_URL` | `http://localhost:8000` | `http://localhost:8001` |
 | Webhooks base URL | `WEBHOOKS_BASE_URL` | `http://localhost:8000` | `http://localhost:8001` |
 
+## Other computers and Docker networks
+
+The published ports accept connections from your computer only. RabbitMQ uses a
+fixed password and pgweb has no password, so keep this default on a shared
+network. To open the ports to other computers, or on Linux to containers that
+use `host.docker.internal`, set `DEV_BIND_ADDRESS=0.0.0.0` in `.env` and run
+`make dev.up`. The pprof port always stays local.
+
 ## Local database snapshot
 
 Restore a dump to skip owner setup and GitHub connection in a second instance.

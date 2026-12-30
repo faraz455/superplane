@@ -191,11 +191,13 @@ services:
       BLOB_STORAGE_SIGNING_KEY: ${BLOB_STORAGE_SIGNING_KEY:-local-development-file-signing-key}
       START_FILE_CLEANUP_WORKER: ${START_FILE_CLEANUP_WORKER:-yes}
 
+    # All published ports listen on this computer only. Set DEV_BIND_ADDRESS to
+    # use them from another computer or from other Docker networks on Linux.
     ports:
-      - ${VITE_DEV_PORT:-5173}:${VITE_DEV_PORT:-5173}
-      - ${VITE_PREVIEW_PORT:-4173}:${VITE_PREVIEW_PORT:-4173}
-      - ${STORYBOOK_PORT:-6006}:${STORYBOOK_PORT:-6006}
-      - ${PUBLIC_API_PORT:-8000}:${PUBLIC_API_PORT:-8000}
+      - ${DEV_BIND_ADDRESS:-127.0.0.1}:${VITE_DEV_PORT:-5173}:${VITE_DEV_PORT:-5173}
+      - ${DEV_BIND_ADDRESS:-127.0.0.1}:${VITE_PREVIEW_PORT:-4173}:${VITE_PREVIEW_PORT:-4173}
+      - ${DEV_BIND_ADDRESS:-127.0.0.1}:${STORYBOOK_PORT:-6006}:${STORYBOOK_PORT:-6006}
+      - ${DEV_BIND_ADDRESS:-127.0.0.1}:${PUBLIC_API_PORT:-8000}:${PUBLIC_API_PORT:-8000}
       - 127.0.0.1:${PPROF_PORT:-6060}:${PPROF_PORT:-6060}
 
     extra_hosts:
@@ -226,8 +228,8 @@ services:
     volumes:
       - ./otel-collector-config.dev.yaml:/etc/otel-collector-config.yaml:ro
     ports:
-      - ${OTEL_GRPC_PORT:-4317}:${OTEL_GRPC_PORT:-4317}
-      - ${OTEL_HTTP_PORT:-4318}:${OTEL_HTTP_PORT:-4318}
+      - ${DEV_BIND_ADDRESS:-127.0.0.1}:${OTEL_GRPC_PORT:-4317}:${OTEL_GRPC_PORT:-4317}
+      - ${DEV_BIND_ADDRESS:-127.0.0.1}:${OTEL_HTTP_PORT:-4318}:${OTEL_HTTP_PORT:-4318}
 
   db:
     logging: *logging
@@ -250,7 +252,7 @@ services:
     environment:
       DATABASE_URL: "postgres://postgres:the-cake-is-a-lie@db:5432/superplane_dev?sslmode=disable"
     ports:
-      - ${PGWEB_PORT:-8081}:${PGWEB_PORT:-8081}
+      - ${DEV_BIND_ADDRESS:-127.0.0.1}:${PGWEB_PORT:-8081}:${PGWEB_PORT:-8081}
     links:
       - db:db
     depends_on:
@@ -264,8 +266,8 @@ services:
       - ./scripts/docker/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
       - ./scripts/docker/rabbitmq-definitions.json:/etc/rabbitmq/definitions.json:ro
     ports:
-      - ${RABBITMQ_PORT:-5672}:${RABBITMQ_PORT:-5672}
-      - ${RABBITMQ_MANAGEMENT_PORT:-15672}:${RABBITMQ_MANAGEMENT_PORT:-15672}
+      - ${DEV_BIND_ADDRESS:-127.0.0.1}:${RABBITMQ_PORT:-5672}:${RABBITMQ_PORT:-5672}
+      - ${DEV_BIND_ADDRESS:-127.0.0.1}:${RABBITMQ_MANAGEMENT_PORT:-15672}:${RABBITMQ_MANAGEMENT_PORT:-15672}
     restart: unless-stopped
     healthcheck:
       test: rabbitmq-diagnostics -q ping
