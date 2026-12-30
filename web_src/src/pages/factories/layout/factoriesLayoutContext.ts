@@ -1,4 +1,4 @@
-import type { FactoriesFactory, FactoriesFactoryConfigurationSource } from "@/api-client";
+import type { FactoriesFactory, FactoriesFactoryConfigurationSource, FactoriesWorkOrder } from "@/api-client";
 import { createContext, useContext } from "react";
 
 import { factoryRouteSegment } from "../lib/factoryKeyResolution";
@@ -15,6 +15,8 @@ export interface FactoriesLayoutContextValue {
   configurationSource?: FactoriesFactoryConfigurationSource;
   factories: FactoriesFactory[];
   openCreateWorkOrder: () => void;
+  /** Last task created on the board, so that the board can show it. */
+  createdWorkOrder?: FactoriesWorkOrder;
 }
 
 /** Layout after `useFactoriesLayout`, with a concrete URL segment for path builders. */

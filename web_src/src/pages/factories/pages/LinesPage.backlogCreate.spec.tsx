@@ -258,6 +258,22 @@ describe("LinesPage backlog create", () => {
     expect(screen.queryByTestId("board-no-match-notice")).not.toBeInTheDocument();
   });
 
+  it.each([
+    { hides: "a hidden", scope: "unassigned", next: "all" },
+    { hides: "a visible", scope: "my", next: "my" },
+  ])("selects $next after $hides task is created", ({ scope, next }) => {
+    window.localStorage.setItem(`sp:work-orders:scope:${PRIMARY_FACTORY_ID}`, scope);
+    const createdWorkOrder = { ...DRAFT_WORK_ORDER, assignees: [{ id: "user-1", name: "Ada" }] };
+    useFactoryWorkOrders.mockReturnValue({ data: [createdWorkOrder] });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(<LinesBoardSpecHarness queryClient={queryClient} />);
+
+    rerender(<LinesBoardSpecHarness queryClient={queryClient} createdWorkOrder={createdWorkOrder} />);
+
+    expect(screen.getByTestId(`work-order-card-${DRAFT_WORK_ORDER.id}`)).toBeInTheDocument();
+    expect(window.localStorage.getItem(`sp:work-orders:scope:${PRIMARY_FACTORY_ID}`)).toBe(next);
+  });
+
   it("keeps a create ghost card at the bottom of the backlog", async () => {
     Element.prototype.scrollIntoView = vi.fn();
     useFactoryWorkOrders.mockReturnValue({ data: REVIEW_CANDIDATE_WORK_ORDERS });

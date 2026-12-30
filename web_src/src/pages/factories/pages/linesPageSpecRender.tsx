@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
 
-import type { FactoriesFactory } from "@/api-client";
+import type { FactoriesFactory, FactoriesWorkOrder } from "@/api-client";
 import { ThemeProvider } from "@/contexts/ThemeProvider";
 import { TooltipProvider } from "@/ui/tooltip";
 import {
@@ -36,6 +36,7 @@ export function LocationProbe({ navigateTo }: { navigateTo?: string } = {}) {
 export function LinesBoardSpecHarness({
   path = `/org-1/workspaces/${PRIMARY_FACTORY_ROUTE_SEGMENT}`,
   openCreateWorkOrder = () => {},
+  createdWorkOrder,
   factory = REFUND_FACTORY,
   previewFlags = null,
   navigateTo,
@@ -43,6 +44,7 @@ export function LinesBoardSpecHarness({
 }: {
   path?: string;
   openCreateWorkOrder?: () => void;
+  createdWorkOrder?: FactoriesWorkOrder;
   factory?: FactoriesFactory;
   previewFlags?: FactoryPreviewFlags | null;
   navigateTo?: string;
@@ -63,6 +65,7 @@ export function LinesBoardSpecHarness({
                   factory,
                   factories: [factory],
                   openCreateWorkOrder,
+                  createdWorkOrder,
                 }}
               >
                 <Routes>

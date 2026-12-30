@@ -163,7 +163,7 @@ function FactoriesLayoutContent({
     routeSegment,
     useWorkspaceActivityRoute(),
   );
-  const { createWorkOrderOpen, openCreateWorkOrder, closeCreateWorkOrder, completeCreateWorkOrder } =
+  const { createWorkOrderOpen, openCreateWorkOrder, closeCreateWorkOrder, completeCreateWorkOrder, createdWorkOrder } =
     useCreateWorkOrderDialogState(
       organizationId,
       routeSegment,
@@ -212,8 +212,19 @@ function FactoriesLayoutContent({
       configurationSource,
       factories,
       openCreateWorkOrder,
+      createdWorkOrder,
     }),
-    [organizationId, factoryId, slug, routeSegment, factory, factories, openCreateWorkOrder, configurationSource],
+    [
+      organizationId,
+      factoryId,
+      slug,
+      routeSegment,
+      factory,
+      factories,
+      openCreateWorkOrder,
+      createdWorkOrder,
+      configurationSource,
+    ],
   );
 
   if (factoryError) {

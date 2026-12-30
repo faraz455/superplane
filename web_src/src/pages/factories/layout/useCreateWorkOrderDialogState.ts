@@ -16,6 +16,7 @@ export function useCreateWorkOrderDialogState(
   const location = useLocation();
   const isCreateWorkOrderRoute = location.pathname === createWorkOrderPath(organizationId, factoryKey);
   const [createWorkOrderOpen, setCreateWorkOrderOpen] = useState(false);
+  const [createdWorkOrder, setCreatedWorkOrder] = useState<FactoriesWorkOrder>();
 
   const openCreateWorkOrder = useCallback(() => {
     if (!canCreate) {
@@ -44,7 +45,7 @@ export function useCreateWorkOrderDialogState(
           state: order?.id ? { peekOrder: order } : undefined,
         });
       if (isBoardPath(location.pathname) && !isCreateWorkOrderRoute) {
-        // A scope, a filter, or a search can hide the new card.
+        setCreatedWorkOrder(order);
         showSuccessToast(`Task ${orderNumber} created`, { action: { label: "Open", onClick: openTask } });
         return;
       }
@@ -58,5 +59,6 @@ export function useCreateWorkOrderDialogState(
     openCreateWorkOrder,
     closeCreateWorkOrder,
     completeCreateWorkOrder,
+    createdWorkOrder,
   };
 }

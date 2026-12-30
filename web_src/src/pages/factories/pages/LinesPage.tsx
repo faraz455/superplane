@@ -300,6 +300,7 @@ import {
 import { isFactoryOnboardingComplete } from "./onboarding/onboardingStatus";
 import { LaneListenerList, type LaneListener } from "./LaneListenerList";
 import { usePRFeedbackWorkOrderAttention, useWorkOrderPRFeedbackLog } from "./useWorkOrderPRFeedbackRunHref";
+import { useShowCreatedWorkOrder } from "./useShowCreatedWorkOrder";
 import {
   normalizeColumnColors,
   serializeColumnColors,
@@ -394,7 +395,8 @@ type EditMode = "board" | "canvas";
 
 export function LinesPage() {
   const configurationReadOnly = useFactoryConfigurationReadOnly();
-  const { organizationId, factoryId, routeSegment, factory, openCreateWorkOrder } = useFactoriesLayout();
+  const { organizationId, factoryId, routeSegment, factory, openCreateWorkOrder, createdWorkOrder } =
+    useFactoriesLayout();
   const subscription = configuredWorkspaceSubscription(factory?.onboarding);
   const { canAct, currentUserId, isLoading: permissionsLoading } = usePermissions();
   const { orderNumber: routeOrderNumber } = useParams<{ orderNumber?: string }>();
@@ -534,6 +536,11 @@ export function LinesPage() {
   const visibleWorkOrders = useMemo(
     () => applyVisibleWorkOrders(workOrders, factory, listState, currentUserId, showPullRequestMerge),
     [currentUserId, factory, listState.filters, listState.scope, listState.search, showPullRequestMerge, workOrders],
+  );
+  useShowCreatedWorkOrder(
+    createdWorkOrder,
+    (order) => applyVisibleWorkOrders([order], factory, listState, currentUserId, showPullRequestMerge).length > 0,
+    listState.resetView,
   );
   const listPermalink = useMemo(
     () => resolveWorkOrderByNumber(workOrders, routeOrderNumber, workOrdersLoading),
