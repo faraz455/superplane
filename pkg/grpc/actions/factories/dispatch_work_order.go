@@ -137,6 +137,10 @@ func DispatchWorkOrderOnLine(
 		}
 	}
 
+	if replaceActive {
+		messages.PublishWorkOrderRunCancellations(db, result.order)
+	}
+
 	publishDispatchedWorkOrder(
 		result.logger,
 		result.factory.OrganizationID,

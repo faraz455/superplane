@@ -357,6 +357,12 @@ func Test__FactoryWorkOrder__RetryLineStep__KeepsCustomStageSiblingsRunning(t *t
 	sibling, err := models.FindWorkOrderExecutionByRunID(db, runs[1].Run.ID)
 	require.NoError(t, err)
 	assert.NotEqual(t, models.FactoryWorkOrderExecutionStatusFinished, sibling.Status)
+	siblingRun, err := models.FindUnscopedCanvasRun(db, runs[1].Run.ID)
+	require.NoError(t, err)
+	assert.NotEqual(t, models.CanvasRunStateCancelling, siblingRun.State)
+	laterRun, err := models.FindUnscopedCanvasRun(db, later.Run.ID)
+	require.NoError(t, err)
+	assert.Equal(t, models.CanvasRunStateCancelling, laterRun.State)
 
 	settledLater, err := models.FindWorkOrderExecutionByRunID(db, later.Run.ID)
 	require.NoError(t, err)
@@ -1176,6 +1182,9 @@ func Test__FactoryWorkOrder__RetryLineStep__SettlesInFlightStepBeforeRerun(t *te
 	require.NoError(t, err)
 	assert.Equal(t, models.FactoryWorkOrderExecutionStatusFinished, settled.Status)
 	assert.Equal(t, models.CanvasRunResultCancelled, settled.Result)
+	replaced, err := models.FindUnscopedCanvasRun(db, *inFlight.RunID)
+	require.NoError(t, err)
+	assert.Equal(t, models.CanvasRunStateCancelling, replaced.State, "two runs of one step must not work at the same time")
 }
 
 func Test__FactoryWorkOrder__RetryLineStep__AdmitsQueuedWorkForFreedSlot(t *testing.T) {

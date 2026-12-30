@@ -728,6 +728,9 @@ func (o *FactoryWorkOrder) AbandonActiveLineDispatch(tx *gorm.DB) ([]*FactoryLin
 		return nil, err
 	}
 
+	if err := dispatch.cancelOpenRuns(tx, 0, len(dispatch.Steps)); err != nil {
+		return nil, err
+	}
 	// Release before finish, so every path takes the line admission lock
 	// before the dispatch row and the two cannot deadlock.
 	released, err := dispatch.releaseOpenWorkFrom(tx, 0)
@@ -844,8 +847,17 @@ func (o *FactoryWorkOrder) RetryLineStep(tx *gorm.DB, line *FactoryLine, stepInd
 	// lock before the dispatch row and the two cannot deadlock.
 	var released []*FactoryLineStepResult
 	if parallelStage && !enteringStage {
+		if err := target.cancelOpenRuns(tx, stepIndex, stepIndex+1); err != nil {
+			return nil, nil, err
+		}
+		if err := target.cancelOpenRuns(tx, stageEnd, len(target.Steps)); err != nil {
+			return nil, nil, err
+		}
 		released, err = target.releaseOpenWorkForCustomRetry(tx, stepIndex)
 	} else {
+		if err := target.cancelOpenRuns(tx, startIndex, len(target.Steps)); err != nil {
+			return nil, nil, err
+		}
 		released, err = target.releaseOpenWorkFrom(tx, startIndex)
 	}
 	if err != nil {
@@ -937,14 +949,33 @@ func (l *FactoryWorkOrderLineDispatch) releaseOpenWorkForCustomRetry(tx *gorm.DB
 	return started, nil
 }
 
-func (l *FactoryWorkOrderLineDispatch) settleOpenWorkRange(tx *gorm.DB, start, end int) error {
-	if start >= end {
-		return nil
-	}
-	if err := l.cancelQueuedSteps(tx, start, end); err != nil {
+// cancelOpenRuns stops the runs of open steps before a rerun replaces them.
+// Two runs of one step would push to the same branch. The caller publishes
+// the cancelled runs of the task after commit.
+func (l *FactoryWorkOrderLineDispatch) cancelOpenRuns(tx *gorm.DB, start, end int) error {
+	executions, err := l.openExecutions(tx, start, end)
+	if err != nil {
 		return err
 	}
+	for _, execution := range executions {
+		if execution.RunID == nil {
+			continue
+		}
+		run, err := FindUnscopedCanvasRun(tx, *execution.RunID)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := run.RequestCancellation(tx, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
+func (l *FactoryWorkOrderLineDispatch) openExecutions(tx *gorm.DB, start, end int) ([]FactoryWorkOrderExecution, error) {
 	var executions []FactoryWorkOrderExecution
 	err := tx.
 		Where("line_dispatch_id = ? AND step_index >= ? AND step_index < ?", l.ID, start, end).
@@ -953,6 +984,18 @@ func (l *FactoryWorkOrderLineDispatch) settleOpenWorkRange(tx *gorm.DB, start, e
 			FactoryWorkOrderExecutionStatusRunning,
 		}).
 		Find(&executions).Error
+	return executions, err
+}
+
+func (l *FactoryWorkOrderLineDispatch) settleOpenWorkRange(tx *gorm.DB, start, end int) error {
+	if start >= end {
+		return nil
+	}
+	if err := l.cancelQueuedSteps(tx, start, end); err != nil {
+		return err
+	}
+
+	executions, err := l.openExecutions(tx, start, end)
 	if err != nil {
 		return err
 	}

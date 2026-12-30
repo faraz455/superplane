@@ -474,6 +474,12 @@ func Test__DispatchWorkOrder__ReplaceActiveFinishesCurrentAndStartsAgain(t *test
 	})
 	require.NoError(t, err)
 	firstID := firstResp.Order.LineDispatches[0].Id
+	runState := func(dispatch *pb.WorkOrderLineDispatch) string {
+		t.Helper()
+		run, err := models.FindUnscopedCanvasRun(database.DB(t.Context()), uuid.MustParse(dispatch.StepExecutions[0].Run.Id))
+		require.NoError(t, err)
+		return run.State
+	}
 
 	resp, err := DispatchWorkOrder(ctx, r.Organization.ID.String(), &pb.DispatchWorkOrderRequest{
 		FactoryId:     factoryModel.ID.String(),
@@ -482,6 +488,8 @@ func Test__DispatchWorkOrder__ReplaceActiveFinishesCurrentAndStartsAgain(t *test
 		ReplaceActive: true,
 	})
 	require.NoError(t, err)
+	assert.Equal(t, models.CanvasRunStateCancelling, runState(resp.Order.LineDispatches[0]), "the replaced run must stop")
+	assert.NotEqual(t, models.CanvasRunStateCancelling, runState(resp.Order.LineDispatches[1]))
 	require.Len(t, resp.Order.LineDispatches, 2)
 	assert.Equal(t, firstID, resp.Order.LineDispatches[0].Id)
 	assert.Equal(t, pb.WorkOrderLineDispatch_STATE_FINISHED, resp.Order.LineDispatches[0].State)
