@@ -283,6 +283,38 @@ func TestRunnerSavesAPushedBranchBeforeThePullRequest(t *testing.T) {
 	assert.JSONEq(t, `{"repository":"acme/api","branch":"feature/search"}`, pushed[0].Value)
 }
 
+func TestRunnerReportsTheOutcomeOfATask(t *testing.T) {
+	r := support.Setup(t)
+	t.Setenv("JWT_SECRET", "test")
+	db := database.DB(t.Context())
+	server := newRunnerArtifactTestServer(t, r, jwt.NewSigner("test"))
+	ctx, factory, order := mustTaskLinkedAgentRun(t, r)
+	token := runnerTokenFrom(runner.AttachRunnerEnv(ctx, nil, 60))
+	require.NotEmpty(t, token)
+	notes := func() []models.FactoryWorkOrderStatusNote {
+		stored, err := factory.FindWorkOrder(db, order.ID)
+		require.NoError(t, err)
+		notes, err := stored.StatusNotes()
+		require.NoError(t, err)
+		return notes
+	}
+	require.NoError(t, db.Model(order).Update("state", models.FactoryWorkOrderStateOpen).Error)
+	const path = "/api/v1/runner/task/outcome"
+
+	assert.Equal(t, http.StatusBadRequest, runnerRequest(t, server, http.MethodPost, token, path, `{"outcome":"done","reason":"x"}`).Code)
+	assert.Equal(t, http.StatusBadRequest, runnerRequest(t, server, http.MethodPost, token, path, `{"outcome":"no_change"}`).Code)
+	require.Empty(t, notes())
+
+	rec := runnerRequest(t, server, http.MethodPost, token, path, `{"outcome":"no_change","reason":"The filter exists."}`)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Len(t, notes(), 1)
+	assert.Equal(t, "No change is necessary", notes()[0].Headline)
+	assert.Equal(t, "The filter exists.", notes()[0].Body)
+
+	require.Equal(t, http.StatusOK, runnerRequest(t, server, http.MethodDelete, token, path, "").Code)
+	assert.Empty(t, notes())
+}
+
 func TestRunnerPullRequestErrorReportsAGitHubTimeout(t *testing.T) {
 	rec := httptest.NewRecorder()
 

@@ -37,6 +37,7 @@ func TestTaskFailureReason(t *testing.T) {
 		{"expired token", step("Bad credentials"), failureAccess, "GitHub token"},
 		{"network", step("fatal: unable to access: Could not resolve host: github.com"), failureTemporary, "Retry the run"},
 		{"tests that mention a server error", step("expected 200, got 503\nTestTimeout failed"), failureStep, "agent logs"},
+		{"evidence of the agent that names a network error", step("These requirements failed:\n- Login: connection refused, returned error: 403\nFix the cause, run the affected checks again, and call report_verification with all results."), failureStep, "agent logs"},
 		{"usage limit text", agent("You've hit your session limit · resets 3pm"), failureUsageLimit, "after the limit resets"},
 		{"rejected sign-in", agent("API Error: 401 authentication_error"), failureSignIn, "Reconnect Claude"},
 		{"overloaded", agent("API Error: 529 Overloaded"), failureTemporary, "Retry the run"},
@@ -53,6 +54,16 @@ func TestTaskFailureReason(t *testing.T) {
 			assert.NotContains(t, reason.Message(), "private text")
 		})
 	}
+}
+
+func TestTaskFailureReasonOfABlockedTask(t *testing.T) {
+	reason := taskFailureReason(failedClaudeTask(t, map[string]any{
+		"source": "step", "step": "Check outcome", "exit_code": 1,
+		"message": "The task is blocked. The payment service answers: connection refused.\nAdd its address.\nA retry will not help. Report this failure to the user.",
+	}), claudeFinishedEventType, nil)
+
+	assert.Equal(t, failureStep, reason.Kind, "the task must not start again on its own")
+	assert.Equal(t, "The agent cannot complete this task.\nThe payment service answers: connection refused.\nAdd its address.\nSolve the cause, then retry the run.", reason.Message())
 }
 
 func TestTaskFailureReasonGivesTheTimeWhenTheUsageLimitResets(t *testing.T) {

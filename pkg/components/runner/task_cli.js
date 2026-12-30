@@ -6,6 +6,7 @@ const path = require("node:path");
 const { createClient } = require("./superplane_mcp/client");
 const registry = require("./superplane_mcp/registry");
 const integrations = require("./superplane_mcp/modules/integrations");
+const { checkOutcome, clearOutcome } = require("./superplane_mcp/modules/outcome");
 const { checkPublished, saveWork } = require("./superplane_mcp/modules/pull_requests");
 const { checkVerification } = require("./superplane_mcp/modules/verification");
 
@@ -123,6 +124,23 @@ const COMMANDS = [
     flags: [],
     run: (_input, client) => checkVerification(client.env),
     line: (result) => result.summary,
+  },
+  {
+    words: ["task", "outcome", "report"],
+    usage: "superplane task outcome report --outcome no_change|blocked --reason TEXT --evidence-file PATH",
+    flags: ["outcome", "reason", "evidence-file"],
+    alias: { "evidence-file": "evidenceFile" },
+    required: ["outcome", "reason", "evidenceFile"],
+    tool: "report_outcome",
+    prepare: ({ evidenceFile, ...input }) => ({ ...input, evidence: readText(evidenceFile) }),
+  },
+  {
+    // Only for a step that runs after the agent, so agents get no tool for it.
+    words: ["task", "outcome", "check"],
+    usage: "superplane task outcome check",
+    flags: [],
+    run: (_input, client) => checkOutcome(client.env),
+    line: (reported) => (reported ? "The agent reported that no change is necessary." : "The work can continue."),
   },
   {
     words: ["task", "artifact", "list"],
@@ -424,12 +442,17 @@ function pullRequestInput(input) {
 // checkWork fails when the pull requests do not show the work of the task, or
 // when they show code that nobody verified.
 async function checkWork(client) {
+  const reported = checkOutcome(client.env);
   const { published } = await checkPublished(client);
-  if (!published.length) {
-    throw new Error("No repository has new commits, so the task has no pull request.");
-  }
   checkVerification(client.env);
-  return { summary: `The pull requests show the verified work: ${published.join(", ")}.` };
+  if (published.length) {
+    await clearOutcome(client);
+    return { summary: `The pull requests show the verified work: ${published.join(", ")}.` };
+  }
+  if (reported) return { summary: "The task needs no change." };
+  throw new Error(
+    "No repository has new commits. Complete the task and open the pull request. If the repository already does what the task asks, call report_outcome with no_change.",
+  );
 }
 
 function savedWorkLines({ saved, failed }) {

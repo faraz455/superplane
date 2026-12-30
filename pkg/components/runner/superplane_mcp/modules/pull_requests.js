@@ -295,6 +295,17 @@ async function newCommits(directory, primary, env, timeouts) {
   return { branch: branch.status === 0 ? branch.stdout : "", base, commit: head.stdout, ahead };
 }
 
+// changedRepositories lists every repository that has new commits.
+async function changedRepositories(env, timeouts = DEFAULT_TIMEOUTS) {
+  const changed = [];
+  for (const name of repositoryDirectories(env)) {
+    const { directory, primary } = repositoryDirectory({ directory: name }, env);
+    const { commit, ahead } = await newCommits(directory, primary, env, timeouts);
+    if (ahead) changed.push({ name, commit });
+  }
+  return changed;
+}
+
 /**
  * checkPublished fails when a repository has new commits and its pull request
  * is missing, was refused, or shows an older commit.
@@ -304,10 +315,7 @@ async function checkPublished(client, timeouts = DEFAULT_TIMEOUTS) {
   const records = readRecords(env);
   const problems = [];
   const published = [];
-  for (const name of repositoryDirectories(env)) {
-    const { directory, primary } = repositoryDirectory({ directory: name }, env);
-    const { commit, ahead } = await newCommits(directory, primary, env, timeouts);
-    if (!ahead) continue;
+  for (const { name, commit } of await changedRepositories(env, timeouts)) {
     const record = records[name];
     if (!record) problems.push(`${name} has new commits but no pull request.`);
     else if (record.error) problems.push(`${name}: ${record.error}`);
@@ -406,6 +414,8 @@ const githubTools = [
 ];
 
 module.exports = {
+  NO_RETRY,
+  changedRepositories,
   checkPublished,
   tools: [OPEN_PULL_REQUEST, LIST_PULL_REQUESTS, ...githubTools],
   openPullRequest,

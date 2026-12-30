@@ -186,7 +186,22 @@ func agentFailure(failure *recordedFailure) *failureReason {
 	}
 }
 
+// The checks of a task repeat text that the agent wrote. That text can name
+// any error, so it says nothing about the network or the access of the step.
+var (
+	blockedTaskPattern = regexp.MustCompile(`(?s)^The task is blocked\.\s*(.*?)\s*(A retry will not help\..*)?$`)
+	agentReportPattern = regexp.MustCompile(`call report_verification with all results`)
+)
+
 func stepFailure(failure *recordedFailure) *failureReason {
+	if blocked := blockedTaskPattern.FindStringSubmatch(strings.TrimSpace(failure.Message)); blocked != nil {
+		return &failureReason{
+			Kind:    failureStep,
+			Summary: "The agent cannot complete this task.",
+			Detail:  limitDetail(blocked[1]),
+			Advice:  "Solve the cause, then retry the run.",
+		}
+	}
 	reason := &failureReason{
 		Kind:    failureStep,
 		Summary: fmt.Sprintf("The step %q failed with exit code %d.", failure.Step, failure.ExitCode),
@@ -194,6 +209,7 @@ func stepFailure(failure *recordedFailure) *failureReason {
 		Advice:  "Open the agent logs for the full output of the step.",
 	}
 	switch {
+	case agentReportPattern.MatchString(failure.Message):
 	case accessFailurePattern.MatchString(failure.Message):
 		reason.Kind = failureAccess
 		reason.Advice = `Give the GitHub token or GitHub App access to this repository with "Contents: Read and write" and "Pull requests: Read and write", then retry the run.`

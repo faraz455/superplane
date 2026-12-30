@@ -582,8 +582,11 @@ func (l *FactoryWorkOrderLineDispatch) startStep(tx *gorm.DB, order *FactoryWork
 	if err != nil {
 		return nil, err
 	}
-	if slices.ContainsFunc(notes, func(note FactoryWorkOrderStatusNote) bool { return note.Key == subscriptionAdmissionStatusNoteKey }) {
-		if err := order.ClearStatusNote(tx, subscriptionAdmissionStatusNoteKey); err != nil {
+	for _, note := range notes {
+		if note.Key != subscriptionAdmissionStatusNoteKey && note.Key != FactoryWorkOrderOutcomeNoteKey {
+			continue
+		}
+		if err := order.ClearStatusNote(tx, note.Key); err != nil {
 			return nil, err
 		}
 	}

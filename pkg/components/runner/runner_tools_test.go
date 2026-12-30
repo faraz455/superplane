@@ -24,7 +24,7 @@ func TestFlowTools(t *testing.T) {
 	}
 	for flow, extra := range map[RunnerFlow][]string{
 		RunnerFlowPlanning:        {"propose_plan"},
-		RunnerFlowTask:            {"report_verification", "move_task"},
+		RunnerFlowTask:            {"report_verification", "report_outcome", "move_task"},
 		RunnerFlowMergeConfidence: {"report_merge_check", "move_task"},
 	} {
 		assert.Equal(t, append(append([]string{}, shared...), extra...), AllowedRunnerTools(flow, ScopesForFlow(flow)), flow)

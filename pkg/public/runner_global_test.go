@@ -76,7 +76,7 @@ func TestRunnerToolsFollowTheTokenScopes(t *testing.T) {
 	token := runnerTokenFrom(runner.AttachRunnerEnv(ctx, nil, 60))
 	require.NotEmpty(t, token)
 
-	assert.ElementsMatch(t, globalRunnerToolsWith("list_task_labels", "update_task_labels", "open_pull_request", "list_pull_requests", "report_verification", "move_task"), listRunnerTools(t, server, token))
+	assert.ElementsMatch(t, globalRunnerToolsWith("list_task_labels", "update_task_labels", "open_pull_request", "list_pull_requests", "report_verification", "report_outcome", "move_task"), listRunnerTools(t, server, token))
 	assert.Equal(t, http.StatusForbidden, runnerRequest(t, server, http.MethodPost, token, "/api/v1/runner/tasks/import-pull-request", "{}").Code)
 
 	scope, err := runner.ParseRunnerToken(jwt.NewSigner("test"), token)

@@ -18,6 +18,10 @@ import (
 const (
 	FactoryWorkOrderStatusNoteKindInfo = factory.StatusNoteKindInfo
 
+	// FactoryWorkOrderOutcomeNoteKey is the note of an agent that finished
+	// without a change. The next start of a step clears it.
+	FactoryWorkOrderOutcomeNoteKey = "task-outcome"
+
 	MaxFactoryWorkOrderStatusNoteKeyBytes      = 255
 	MaxFactoryWorkOrderStatusNoteHeadlineBytes = 255
 

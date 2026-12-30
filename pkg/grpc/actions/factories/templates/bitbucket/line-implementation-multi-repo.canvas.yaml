@@ -90,6 +90,8 @@ spec:
               4/ Commit on the working branch with clear messages.
               5/ Do not push branches and do not open pull requests in this step. The next steps verify the work and open them.
 
+              A task can end without a change. When the repository already does what the task asks, do not invent work and do not commit. Call the SuperPlane report_outcome tool with no_change, the reason, and the evidence for each requirement. When only a person can solve a problem, for example a missing access right, call it with blocked. An unclear or difficult task is not blocked. If the tool is not available, run superplane task outcome report --outcome OUTCOME --reason TEXT --evidence-file FILE.
+
               Guidelines:
 
               1/ Focus on clean code.
@@ -115,6 +117,12 @@ spec:
             command: |-
               # Another attempt continues the pushed branches when this run stops.
               superplane task work save || true
+          - name: Check outcome
+            type: bash
+            workingDirectory: repo
+            command: |-
+              # Stop when only a person can solve the problem.
+              superplane task outcome check || exit 1
           - name: Verification
             type: prompt
             workingDirectory: repo
@@ -125,6 +133,8 @@ spec:
 
               Task description:
               {{ task().description }}{{ task().spec != "" ? "\n\nSpec:\n" + task().spec : "" }}
+
+              When no repository has new commits, the previous step reported that no change is necessary. Try to prove that this is wrong. Check every requirement on the current code. When a requirement is not met, create a branch, do the missing work, and commit it.
 
               Match the checks to the change. Points 1, 9, 10, and 11 apply to every task. Use the other points when the change can affect them. A change to text or documentation usually needs none of them.
 
@@ -164,6 +174,7 @@ spec:
 
               1/ For each repository that you changed, call the SuperPlane open_pull_request tool. Use directory repo for the primary repository and context/<owner>/<name> for the other repositories. The tool pushes the branch and opens or updates the pull request on this task. If the tool is not available, run superplane task pr open --directory DIR --title TITLE --body-file FILE.
               2/ Do not push branches or open pull requests in another way.
+              3/ When no repository has new commits, do not open a pull request. Reply in one sentence and stop.
 
               Open pull requests ready for review unless the task plan explicitly requires a draft. Pass draft: true only when the plan requires it. Do not choose draft status because checks are pending or work is incomplete. The workspace can also require drafts through DRAFT_PULL_REQUESTS=true. Do not change this environment variable or convert an existing pull request to apply this setting.
 

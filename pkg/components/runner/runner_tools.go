@@ -66,6 +66,7 @@ var runnerTools = []RunnerTool{
 	{Name: "add_artifact", Scope: ScopeArtifactsWrite},
 	{Name: "remove_artifact", Scope: ScopeArtifactsWrite},
 	{Name: "report_verification", Scope: ScopeArtifactsWrite, Flow: RunnerFlowTask},
+	{Name: "report_outcome", Scope: ScopeArtifactsWrite, Flow: RunnerFlowTask},
 	{Name: "propose_plan", Scope: ScopePlanWrite},
 	{Name: "report_visual_evidence_unavailable", Scope: ScopeEvidenceWrite},
 	{Name: "report_merge_check", Scope: ScopeMergeChecksWrite},
