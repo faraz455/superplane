@@ -82,6 +82,41 @@ func (s *Server) handleRunnerOpenPullRequest(w http.ResponseWriter, r *http.Requ
 	_ = writeJSON(w, http.StatusOK, runnerPullRequestViewFrom(pullRequest))
 }
 
+type runnerPushedBranchRequest struct {
+	Repository string `json:"repository"`
+	Branch     string `json:"branch"`
+}
+
+// handleRunnerSavePushedBranch remembers a branch that the task pushed before
+// its pull request opens. Another attempt of the task continues the branch.
+func (s *Server) handleRunnerSavePushedBranch(w http.ResponseWriter, r *http.Request) {
+	scope, ok := s.authenticateRunner(w, r, runneraction.ScopePullRequestsWrite)
+	if !ok {
+		return
+	}
+	target, ok := s.runnerTaskTarget(w, r, scope)
+	if !ok {
+		return
+	}
+	var request runnerPushedBranchRequest
+	if err := decodeRunnerJSON(w, r, &request, runnerPullRequestBodyMaxBytes); err != nil {
+		return
+	}
+	db := database.DB(r.Context())
+	inWorkspace, err := target.factory.IsTaskRepository(db, target.order, request.Repository)
+	if err == nil && !inWorkspace {
+		err = models.ErrFactoryPullRequestRepositoryNotInWorkspace
+	}
+	if err == nil {
+		err = runneraction.RecordPushedBranch(db, scope, request.Repository, request.Branch)
+	}
+	if err != nil {
+		writeRunnerPullRequestError(w, err)
+		return
+	}
+	_ = writeJSON(w, http.StatusOK, map[string]any{"saved": true})
+}
+
 // handleRunnerCheckPullRequestAccess answers 403 when the Git host refuses
 // pull requests in the task repository.
 func (s *Server) handleRunnerCheckPullRequestAccess(w http.ResponseWriter, r *http.Request) {

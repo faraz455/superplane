@@ -113,6 +113,27 @@ function workspaceRoot(env) {
   return fs.realpathSync(taskDir);
 }
 
+function childDirectories(directory) {
+  try {
+    return fs
+      .readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => path.join(directory, entry.name));
+  } catch (_error) {
+    return [];
+  }
+}
+
+// repositoryDirectories lists every workspace repository as it is written in
+// the directory argument of open_pull_request, for example repo or
+// context/acme/web.
+function repositoryDirectories(env) {
+  const root = workspaceRoot(env);
+  return [path.join(root, "repo"), ...childDirectories(path.join(root, "context")).flatMap(childDirectories)]
+    .filter((directory) => fs.existsSync(path.join(directory, ".git")))
+    .map((directory) => path.relative(root, directory));
+}
+
 function repositoryDirectory(input, env) {
   const root = workspaceRoot(env);
   const requested = text(input, "directory") || "repo";
@@ -225,6 +246,45 @@ async function publishPullRequest(input, client, timeouts) {
   }
 }
 
+// The save runs the push hooks of the repository, which can run its tests.
+const SAVE_TIMEOUTS = { ...DEFAULT_TIMEOUTS, push: 300000 };
+
+/**
+ * saveWork pushes the branch of every repository that has new commits, and
+ * SuperPlane remembers the branches. When the run stops later, the next
+ * attempt continues them. A repository that cannot be saved does not stop the
+ * others, because the work can still finish.
+ */
+async function saveWork(client, timeouts = SAVE_TIMEOUTS) {
+  const saved = [];
+  const failed = [];
+  for (const directory of repositoryDirectories(client.env)) {
+    try {
+      const branch = await saveBranch(directory, client, timeouts);
+      if (branch) saved.push({ directory, branch });
+    } catch (error) {
+      failed.push({ directory, error: error.message });
+    }
+  }
+  return { saved, failed };
+}
+
+async function saveBranch(requested, client, timeouts) {
+  const env = client.env;
+  const { directory, primary } = repositoryDirectory({ directory: requested }, env);
+  const branch = await git(directory, ["symbolic-ref", "-q", "--short", "HEAD"], env, timeouts.local);
+  if (branch.status !== 0) return "";
+  const base = await baseBranch({}, directory, primary, env, timeouts);
+  if (branch.stdout === base) return "";
+  await ensureRemoteBase(directory, base, env, timeouts);
+  const ahead = Number(await gitOutput(directory, ["rev-list", "--count", `origin/${base}..HEAD`], env, timeouts.local));
+  if (!ahead) return "";
+  await gitOutput(directory, ["push", "-u", "origin", "HEAD"], env, timeouts.push);
+  const repository = await remoteRepository(directory, env, timeouts);
+  await client.request("POST", "/api/v1/runner/task/branches", { repository, branch: branch.stdout });
+  return branch.stdout;
+}
+
 async function listPullRequests(_input, client) {
   return client.request("GET", "/api/v1/runner/task/pull-requests");
 }
@@ -302,6 +362,8 @@ const githubTools = [
 module.exports = {
   tools: [OPEN_PULL_REQUEST, LIST_PULL_REQUESTS, ...githubTools],
   openPullRequest,
+  repositoryDirectories,
+  saveWork,
   workspaceRoot,
   stop: stopGitCommands,
 };

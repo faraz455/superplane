@@ -259,6 +259,30 @@ func TestRunnerTaskPullRequests(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
 }
 
+func TestRunnerSavesAPushedBranchBeforeThePullRequest(t *testing.T) {
+	r := support.Setup(t)
+	t.Setenv("JWT_SECRET", "test")
+	db := database.DB(t.Context())
+	server := newRunnerArtifactTestServer(t, r, jwt.NewSigner("test"))
+	ctx, factory, order := mustTaskLinkedAgentRun(t, r)
+	repository, provider := "acme/api", models.ProviderGitHub
+	require.NoError(t, factory.UpdateOnboarding(db, models.FactoryOnboardingPatch{AppRepository: &repository, VCSProvider: &provider}))
+	token := runnerTokenFrom(runner.AttachRunnerEnv(ctx, nil, 60))
+	require.NotEmpty(t, token)
+	save := func(token, body string) int {
+		return runnerRequest(t, server, http.MethodPost, token, "/api/v1/runner/task/branches", body).Code
+	}
+
+	assert.Equal(t, http.StatusOK, save(token, `{"repository":"acme/api","branch":"feature/search"}`))
+	assert.Equal(t, http.StatusBadRequest, save(token, `{"repository":"acme/other","branch":"feature/search"}`))
+	assert.Equal(t, http.StatusForbidden, save(runnerTokenWithScopes(t, token, runner.ScopePullRequestsRead), `{"repository":"acme/api","branch":"other"}`))
+
+	pushed, err := models.ListWorkOrderExecutionKVs(db, order.ID, []string{"pushed_branch"})
+	require.NoError(t, err)
+	require.Len(t, pushed, 1)
+	assert.JSONEq(t, `{"repository":"acme/api","branch":"feature/search"}`, pushed[0].Value)
+}
+
 func TestRunnerPullRequestErrorReportsAGitHubTimeout(t *testing.T) {
 	rec := httptest.NewRecorder()
 

@@ -9,7 +9,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const registry = require("./registry");
-const { openPullRequest } = require("./modules/pull_requests");
+const { openPullRequest, saveWork } = require("./modules/pull_requests");
 
 function call(name, input, client) {
   return registry.findTool(name).handler(input, client);
@@ -156,6 +156,37 @@ function featureCommit(checkout, env) {
   run(checkout, ["checkout", "-b", "feature"], env);
   fs.writeFileSync(path.join(checkout, "change.txt"), "change\n");
 }
+
+test("saveWork pushes the branches that have commits and records them", async () => {
+  const { root, env, origin, checkout } = workspace("repo", { BASE: "main" });
+  const client = recordingClient(env);
+  assert.deepEqual(await saveWork(client), { saved: [], failed: [] }, "the base branch is not saved");
+
+  run(checkout, ["checkout", "-b", "feature"], env);
+  assert.deepEqual(await saveWork(client), { saved: [], failed: [] }, "a branch without commits is not saved");
+
+  fs.writeFileSync(path.join(checkout, "change.txt"), "change\n");
+  run(checkout, ["add", "-A"], env);
+  run(checkout, ["commit", "-m", "change"], env);
+  fs.writeFileSync(path.join(checkout, "scratch.txt"), "not committed\n");
+  const broken = path.join(root, "context", "acme", "web");
+  fs.mkdirSync(path.dirname(broken), { recursive: true });
+  run(root, ["clone", origin, broken], env);
+  run(broken, ["checkout", "-b", "feature-web"], env);
+  run(broken, ["commit", "--allow-empty", "-m", "change"], env);
+  run(broken, ["remote", "set-url", "--push", "origin", path.join(root, "missing")], env);
+
+  const result = await saveWork(client);
+
+  assert.deepEqual(result.saved, [{ directory: "repo", branch: "feature" }]);
+  assert.equal(result.failed.length, 1);
+  assert.equal(result.failed[0].directory, "context/acme/web");
+  assert.equal(run(origin, ["rev-parse", "feature"], env), run(checkout, ["rev-parse", "HEAD"], env));
+  assert.equal(run(checkout, ["status", "--porcelain"], env), "?? scratch.txt", "the save does not commit");
+  assert.deepEqual(client.requests, [
+    { method: "POST", path: "/api/v1/runner/task/branches", body: { repository: "acme/repo", branch: "feature" } },
+  ]);
+});
 
 test("open_pull_request saves the last error until an attempt succeeds", async () => {
   const { root, env, checkout } = workspace("repo", { BASE: "main" });

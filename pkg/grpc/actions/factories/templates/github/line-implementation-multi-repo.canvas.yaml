@@ -109,6 +109,12 @@ spec:
               4/ Avoid tests that only mirror implementation details or assert incidental layout, classes, or wording. Purely cosmetic changes do not need new tests unless repository instructions require them. Add coverage if behavior or accessibility changes.
               5/ Run the relevant tests, lint, and build checks specified by the repository. Fix failures caused by your changes.
               6/ The next step verifies every requirement. Do not claim verification you did not perform.
+          - name: Save work
+            type: bash
+            workingDirectory: repo
+            command: |-
+              # Another attempt continues the pushed branches when this run stops.
+              superplane task work save || true
           - name: Verification
             type: prompt
             workingDirectory: repo
@@ -143,6 +149,11 @@ spec:
             command: |-
               # Stop before the pull request opens when a requirement has no result.
               superplane task verification check || exit 1
+          - name: Save verified work
+            type: bash
+            workingDirectory: repo
+            command: |-
+              superplane task work save || true
           - name: Pull request
             type: prompt
             workingDirectory: repo

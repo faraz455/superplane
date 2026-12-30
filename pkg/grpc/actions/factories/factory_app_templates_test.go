@@ -201,8 +201,11 @@ func requireVerificationBeforePullRequest(t *testing.T, agent *yaml.Node) {
 		names = append(names, step.(map[string]any)["name"].(string))
 	}
 	assert.Equal(t, []string{
-		"Check repository access", "Implementation", "Verification", "Check verification", "Pull request", "Check pull requests",
+		"Check repository access", "Implementation", "Save work", "Verification", "Check verification", "Save verified work", "Pull request", "Check pull requests",
 	}, names)
+	for _, name := range []string{"Save work", "Save verified work"} {
+		assert.Contains(t, implementationStep(t, agent, name)["command"], "superplane task work save", name)
+	}
 	prompt, _ := implementationStep(t, agent, "Verification")["prompt"].(string)
 	assert.Contains(t, prompt, "task().spec")
 	assert.Contains(t, prompt, "test-service restart")

@@ -11,7 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { taskDirectory, writeJSONAtomically } = require("./files");
-const { workspaceRoot } = require("./pull_requests");
+const { repositoryDirectories, workspaceRoot } = require("./pull_requests");
 
 const REPORT_FILE = "verification.json";
 // The report has a fixed key, so a new report replaces the old one and a
@@ -61,17 +61,6 @@ function normalizeResults(input) {
   return raw.map(normalizeItem);
 }
 
-function childDirectories(directory) {
-  try {
-    return fs
-      .readdirSync(directory, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => path.join(directory, entry.name));
-  } catch (_error) {
-    return [];
-  }
-}
-
 function git(directory, args) {
   return execFileSync("git", args, { cwd: directory, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 30000 }).trim();
 }
@@ -80,11 +69,10 @@ function git(directory, args) {
 // report counts only for the code that it describes.
 function repositoryStates(env) {
   const root = workspaceRoot(env);
-  const directories = [path.join(root, "repo"), ...childDirectories(path.join(root, "context")).flatMap(childDirectories)];
   const states = {};
-  for (const directory of directories) {
-    if (!fs.existsSync(path.join(directory, ".git"))) continue;
-    states[path.relative(root, directory)] = {
+  for (const name of repositoryDirectories(env)) {
+    const directory = path.join(root, name);
+    states[name] = {
       commit: git(directory, ["rev-parse", "HEAD"]),
       dirty: git(directory, ["status", "--porcelain"]) !== "",
     };

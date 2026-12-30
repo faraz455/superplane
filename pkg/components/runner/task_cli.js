@@ -6,6 +6,7 @@ const path = require("node:path");
 const { createClient } = require("./superplane_mcp/client");
 const registry = require("./superplane_mcp/registry");
 const integrations = require("./superplane_mcp/modules/integrations");
+const { saveWork } = require("./superplane_mcp/modules/pull_requests");
 const { checkVerification } = require("./superplane_mcp/modules/verification");
 
 const labelFlags = ["name", "title", "key"];
@@ -233,6 +234,15 @@ const COMMANDS = [
     line: () => "The task can open pull requests.",
   },
   {
+    // Only for steps that run between the agent steps, so agents get no tool
+    // for it. A failure is a warning, because the work can still finish.
+    words: ["task", "work", "save"],
+    usage: "superplane task work save",
+    flags: [],
+    run: (_input, client) => saveWork(client),
+    line: savedWorkLines,
+  },
+  {
     words: ["task", "pr", "review-candidates"],
     usage: "superplane task pr review-candidates [--pull-request-id ID]",
     flags: ["pull-request-id"],
@@ -401,6 +411,14 @@ function pullRequestInput(input) {
   if (bodyFile) prepared.body = readText(bodyFile);
   if (prepared.directory) prepared.directory = path.resolve(prepared.directory);
   return prepared;
+}
+
+function savedWorkLines({ saved, failed }) {
+  const lines = [
+    ...saved.map(({ directory, branch }) => `Saved ${directory} on branch ${branch}.`),
+    ...failed.map(({ directory, error }) => `WARNING: Could not save ${directory}. ${error}`),
+  ];
+  return lines.length ? lines.join("\n") : "There are no new commits to save.";
 }
 
 function markdownInput(input) {
