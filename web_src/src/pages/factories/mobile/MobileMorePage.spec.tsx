@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "bun:test";
 
@@ -23,6 +24,15 @@ let enabledFeatures = new Set<string>();
 
 const accountRef = vi.hoisted(() => ({
   current: { id: "account-1", name: "Ada", billing_enabled: true as boolean | undefined },
+}));
+
+const restoreTask = vi.hoisted(() => vi.fn());
+
+vi.mock("@/hooks/useArchivedWorkOrders", () => ({
+  useArchivedWorkOrders: () => ({
+    data: { pages: [{ orders: [{ id: "task-1", key: "NEST-7", title: "Remove the old page" }] }] },
+    refetch: vi.fn(),
+  }),
 }));
 
 vi.mock("@/contexts/useAccount", () => ({
@@ -60,6 +70,7 @@ vi.mock("@/hooks/useFactoryPRFeedbackData", () => ({
 
 vi.mock("@/hooks/useFactoryData", () => ({
   useFactoryAutomations: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
+  useSendWorkOrderToBacklog: () => ({ mutateAsync: restoreTask, isPending: false }),
 }));
 
 vi.mock("../lib/useHostedCreditEmptyBanner", () => ({
@@ -142,5 +153,15 @@ describe("MobileMorePage", () => {
     accountRef.current = { id: "account-1", name: "Ada", billing_enabled: false };
     renderMore();
     expect(screen.queryByRole("link", { name: "Billing" })).not.toBeInTheDocument();
+  });
+
+  it("restores an archived task from the board options", async () => {
+    const user = userEvent.setup();
+    renderMore();
+
+    await user.click(screen.getByRole("button", { name: "Archived tasks" }));
+    await user.click(screen.getByRole("button", { name: "Restore Remove the old page" }));
+
+    expect(restoreTask).toHaveBeenCalledWith({ orderId: "task-1", closePullRequests: false, clearArtifacts: false });
   });
 });

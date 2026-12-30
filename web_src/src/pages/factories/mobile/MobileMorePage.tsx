@@ -19,6 +19,7 @@ import type { FeedbackCategory } from "@/lib/submitFeedback";
 import { posthog } from "@/posthog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/ui/dropdownMenu";
 import {
+  Archive,
   ArrowRightLeft,
   Cpu,
   Bug,
@@ -57,6 +58,7 @@ import {
   type ColumnKey,
 } from "../lib/columnAutomations";
 import { columnAutomationHeadline } from "../lib/columnAutomationHeadline";
+import { ArchivedTasksDialog } from "../pages/ArchivedTasksDialog";
 import { LINE_INTAKE_COPY } from "../pages/lineIntakeModel";
 import { buildLinePhaseBoard } from "../lib/linePhaseRuns";
 import { MobileWorkspaceSwitcher } from "./MobileWorkspaceSwitcher";
@@ -229,6 +231,8 @@ function MobileBoardOptions() {
   const automations = useFactoryAutomations(organizationId, factoryId);
   const { view, setView } = useLineBoardColumnColorViewPreference();
   const columnColorId = useId();
+  const { canAct } = usePermissions();
+  const [archivedOpen, setArchivedOpen] = useState(false);
   const columns = useMobileBoardOptionColumns({
     line,
     apps: automations.data,
@@ -265,12 +269,23 @@ function MobileBoardOptions() {
             </SelectContent>
           </Select>
         </div>
+        <Button type="button" variant="ghost" className={ROW_BUTTON_CLASS} onClick={() => setArchivedOpen(true)}>
+          <Archive className="size-5 text-muted-foreground" aria-hidden />
+          Archived tasks
+        </Button>
         <MobileBoardOptionsStatus
           isLoading={intakes.isLoading || handlers.isLoading || automations.isLoading}
           isError={intakes.isError || handlers.isError || automations.isError}
           onRetry={retry}
         />
       </div>
+      <ArchivedTasksDialog
+        open={archivedOpen}
+        onOpenChange={setArchivedOpen}
+        organizationId={organizationId}
+        factoryId={factoryId}
+        canRestore={canAct("work_orders", "update")}
+      />
       <MobileBoardOptionColumnSections columns={columns} organizationId={organizationId} factoryKey={routeSegment} />
     </section>
   );
