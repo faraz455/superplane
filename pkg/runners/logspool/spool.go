@@ -220,6 +220,14 @@ func (s *Spool) Wait(ctx context.Context) error {
 	}
 }
 
+// Stop deletes the logs that are not uploaded and ends the upload.
+func (s *Spool) Stop() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stopLocked()
+	s.signalUploaderLocked()
+}
+
 func (s *Spool) PeakBytes() int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()

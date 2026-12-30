@@ -381,3 +381,23 @@ func TestEncodeRecordDoesNotPromoteModelCallStdout(t *testing.T) {
 	assert.Equal(t, "line", record["type"])
 	assert.Contains(t, record["text"], `"type":"model_call"`)
 }
+
+func TestSpoolStopEndsAnUploadThatCannotSucceed(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+	}))
+	defer server.Close()
+	directory := t.TempDir()
+	spool, err := New(Config{Directory: directory, TaskID: "task", BaseURL: server.URL, AccessToken: "token", RetryDelay: time.Millisecond})
+	require.NoError(t, err)
+	_, err = spool.Write([]byte("line\n"))
+	require.NoError(t, err)
+	require.NoError(t, spool.Close())
+
+	spool.Stop()
+	select {
+	case <-spool.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the upload did not stop")
+	}
+}

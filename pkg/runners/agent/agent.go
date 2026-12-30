@@ -24,6 +24,7 @@ import (
 const (
 	defaultExecutionTimeoutSeconds = 3600
 	defaultShutdownGrace           = 30 * time.Second
+	defaultLogUploadGrace          = 5 * time.Minute
 )
 
 type Config struct {
@@ -40,6 +41,8 @@ type Config struct {
 	LogSpoolDirectory string
 	LogChunkBytes     int64
 	LogSpoolMaxBytes  int64
+	// LogUploadGrace limits how long a finished task waits for its logs.
+	LogUploadGrace time.Duration
 
 	ReconnectMin  time.Duration
 	ReconnectMax  time.Duration
@@ -84,8 +87,8 @@ func (r taskExecutionResult) errorMessage() string {
 }
 
 // Run executes one task for an ephemeral runner or continues accepting tasks
-// for a reusable runner. A task completes only after all retained logs and its
-// terminal result have been acknowledged.
+// for a reusable runner. A task completes after its retained logs are
+// acknowledged, or after LogUploadGrace when they cannot be uploaded.
 func (a *Agent) Run(ctx context.Context) error {
 	if a.HTTP == nil {
 		a.HTTP = http.DefaultClient
@@ -296,18 +299,21 @@ func (a *Agent) runTask(
 		slog.Bool("canceled", execution.UserCanceled),
 		slog.Duration("duration", time.Since(startedAt)),
 	)
-	if err := spool.Close(); err != nil {
-		return fmt.Errorf("close task log spool: %w", err)
-	}
-	if err := spool.Wait(taskContext); err != nil {
-		select {
-		case sessionErr := <-sessionStopped:
-			return sessionErr
-		default:
+	if err := a.finishLogs(taskContext, spool); err != nil {
+		if taskContext.Err() != nil {
+			select {
+			case sessionErr := <-sessionStopped:
+				return sessionErr
+			default:
+			}
+			return fmt.Errorf("wait for task log acknowledgements: %w", err)
 		}
-		return fmt.Errorf("wait for task log acknowledgements: %w", err)
+		// The result of the task is worth more than its last log lines.
+		log.Warn("task logs are incomplete", slog.String("task_id", task.ID), slog.Any("error", err))
+		spool.Stop()
+	} else {
+		log.Info("task logs acknowledged", slog.String("task_id", task.ID))
 	}
-	log.Info("task logs acknowledged", slog.String("task_id", task.ID))
 
 	completion := protocol.CompleteMessage{
 		RequestID: uuid.NewString(),
@@ -330,6 +336,19 @@ func (a *Agent) runTask(
 		slog.String("task_id", task.ID),
 	)
 	return nil
+}
+
+func (a *Agent) finishLogs(ctx context.Context, spool *logspool.Spool) error {
+	if err := spool.Close(); err != nil {
+		return err
+	}
+	grace := a.Config.LogUploadGrace
+	if grace <= 0 {
+		grace = defaultLogUploadGrace
+	}
+	ctx, cancel := context.WithTimeout(ctx, grace)
+	defer cancel()
+	return spool.Wait(ctx)
 }
 
 func (a *Agent) execute(

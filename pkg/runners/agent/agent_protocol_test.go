@@ -15,9 +15,10 @@ import (
 	"github.com/superplanehq/superplane/pkg/runners/protocol"
 )
 
-func TestAgentCompletesOnlyAfterEveryLogChunkIsAcknowledged(t *testing.T) {
-	logUploadStarted := make(chan struct{}, 1)
-	releaseLogUpload := make(chan struct{})
+// startOneTaskServer gives one task to the runner and sends each completion to
+// the returned channel.
+func startOneTaskServer(t *testing.T, uploadLogs http.HandlerFunc) (*Agent, <-chan protocol.CompleteMessage) {
+	t.Helper()
 	completionReceived := make(chan protocol.CompleteMessage, 1)
 	upgrader := websocket.Upgrader{}
 
@@ -77,22 +78,11 @@ func TestAgentCompletesOnlyAfterEveryLogChunkIsAcknowledged(t *testing.T) {
 			return
 		}
 	})
-	mux.HandleFunc(
-		"PUT /runner/v1/tasks/{task_id}/logs/chunks/{sequence}",
-		func(w http.ResponseWriter, r *http.Request) {
-			_, _ = io.Copy(io.Discard, r.Body)
-			select {
-			case logUploadStarted <- struct{}{}:
-			default:
-			}
-			<-releaseLogUpload
-			w.WriteHeader(http.StatusNoContent)
-		},
-	)
+	mux.HandleFunc("PUT /runner/v1/tasks/{task_id}/logs/chunks/{sequence}", uploadLogs)
 	server := httptest.NewServer(mux)
-	defer server.Close()
+	t.Cleanup(server.Close)
 
-	runner := &Agent{
+	return &Agent{
 		Config: Config{
 			BaseURL: server.URL,
 			Registration: protocol.Registration{
@@ -111,7 +101,21 @@ func TestAgentCompletesOnlyAfterEveryLogChunkIsAcknowledged(t *testing.T) {
 			Log:               slog.New(slog.NewTextHandler(io.Discard, nil)),
 		},
 		HTTP: server.Client(),
-	}
+	}, completionReceived
+}
+
+func TestAgentCompletesOnlyAfterEveryLogChunkIsAcknowledged(t *testing.T) {
+	logUploadStarted := make(chan struct{}, 1)
+	releaseLogUpload := make(chan struct{})
+	runner, completionReceived := startOneTaskServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		select {
+		case logUploadStarted <- struct{}{}:
+		default:
+		}
+		<-releaseLogUpload
+		w.WriteHeader(http.StatusNoContent)
+	})
 
 	runDone := make(chan error, 1)
 	go func() { runDone <- runner.Run(t.Context()) }()
@@ -142,6 +146,32 @@ func TestAgentCompletesOnlyAfterEveryLogChunkIsAcknowledged(t *testing.T) {
 			t.Fatalf("Run: %v", err)
 		}
 	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for agent to stop")
+	}
+}
+
+func TestAgentCompletesWhenItsLogsCannotBeUploaded(t *testing.T) {
+	runner, completionReceived := startOneTaskServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+	runner.Config.LogUploadGrace = 50 * time.Millisecond
+	runDone := make(chan error, 1)
+	go func() { runDone <- runner.Run(t.Context()) }()
+
+	select {
+	case completion := <-completionReceived:
+		if completion.TaskID != "task-1" || completion.ExitCode != 0 || completion.Error != "" {
+			t.Fatalf("completion = %#v", completion)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the result of the task is lost")
+	}
+	select {
+	case err := <-runDone:
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for agent to stop")
 	}
 }
