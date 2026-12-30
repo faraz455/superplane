@@ -1,4 +1,5 @@
 import { factoryQueryKeys } from "@/hooks/useFactoryData";
+import { useSessionDraft } from "@/hooks/useSessionDraft";
 import type { UploadedWorkOrderFile } from "@/hooks/useWorkOrderFileUpload";
 import { getApiErrorMessage } from "@/lib/errors";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -190,7 +191,10 @@ export function useAnalysisPlanningSession(args: AnalysisPlanningSessionArgs) {
     uploadFiles,
   } = args;
   const queryClient = useQueryClient();
-  const [composer, setComposer] = useState("");
+  const [composer, setComposer] = useSessionDraft(
+    workOrderId ? `task-chat:${organizationId}:${factoryId}:${workOrderId}` : "",
+    "",
+  );
   const [composerError, setComposerError] = useState("");
   const queryKey = workOrderPlanningSessionQueryKey(organizationId, factoryId, workOrderId);
   const query = usePlanningSessionLookup({

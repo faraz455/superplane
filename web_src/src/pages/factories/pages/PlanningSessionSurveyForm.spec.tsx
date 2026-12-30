@@ -45,6 +45,29 @@ describe("PlanningSessionSurveyForm", () => {
     expect(screen.getByRole("button", { name: CREATE_WITH_AGENT_COPY.skipSurvey })).toBeInTheDocument();
   });
 
+  it("keeps the answers after the form closes, until a person sends them", async () => {
+    sessionStorage.clear();
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const form = () =>
+      render(<PlanningSessionSurveyForm survey={{ id: "s-1", ...twoQuestions }} onSubmit={onSubmit} />);
+    const first = form();
+    await user.click(screen.getByRole("button", { name: CREATE_WITH_AGENT_COPY.skipSurvey }));
+    await user.type(screen.getByRole("textbox"), "Only the API");
+    first.unmount();
+
+    const second = form();
+    expect(screen.getByText("Question 2 of 2")).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("Only the API");
+    await user.click(screen.getByRole("button", { name: CREATE_WITH_AGENT_COPY.sendAnswers }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0]).toContain("What is the scope? Only the API");
+    second.unmount();
+
+    form();
+    expect(screen.getByText("Question 1 of 2")).toBeInTheDocument();
+  });
+
   it("advances after a choice and keeps that choice when navigating back", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();

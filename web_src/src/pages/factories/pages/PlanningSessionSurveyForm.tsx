@@ -1,17 +1,20 @@
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
+import { useSessionDraft } from "@/hooks/useSessionDraft";
 import { cn } from "@/lib/utils";
 import { ArrowUp, Check, ChevronLeft, ChevronRight, CircleHelp } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 
 import { CREATE_WITH_AGENT_COPY } from "./createWithAgentCopy";
 import type { CreateWithAgentSurvey } from "./createWithAgentTypes";
 import { formatPlanningSurveyReply } from "./planningSessionSurvey";
 import { DEFAULT_SURVEY_STYLE, type SurveyFormStyle } from "./planningSurveyFormStyle";
 
-const SKIPPED_ANSWER = Symbol("skipped answer");
-type SurveyAnswer = string | typeof SKIPPED_ANSWER | null;
+/** A person cannot type a line break in an answer, so no typed answer is equal to this value. */
+const SKIPPED_ANSWER = "\nskipped";
+type SurveyAnswer = string | null;
+type SurveyDraft = { currentIndex: number; answers: SurveyAnswer[]; customInputs: string[] };
 
 export function PlanningSessionSurveyForm({
   survey,
@@ -22,9 +25,13 @@ export function PlanningSessionSurveyForm({
   onSubmit: (text: string) => void;
   formStyle?: SurveyFormStyle;
 }) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<SurveyAnswer[]>(() => survey.questions.map(() => null));
-  const [customInputs, setCustomInputs] = useState<string[]>(() => survey.questions.map(() => ""));
+  const [draft, setDraft, forgetDraft] = useSessionDraft<SurveyDraft>(survey.id ? `survey:${survey.id}` : "", {
+    currentIndex: 0,
+    answers: survey.questions.map(() => null),
+    customInputs: survey.questions.map(() => ""),
+  });
+  const { currentIndex, answers, customInputs } = draft;
+  const goTo = (index: number) => setDraft({ ...draft, currentIndex: index });
   const questionRef = useRef<HTMLParagraphElement>(null);
   const previousIndex = useRef(currentIndex);
   useEffect(() => {
@@ -36,13 +43,15 @@ export function PlanningSessionSurveyForm({
   const isFirst = currentIndex === 0;
   const isLast = currentIndex === questionCount - 1;
   const hasCurrentAnswer = Boolean(answers[currentIndex]);
-  const submitAnswers = (selectedAnswers: SurveyAnswer[]) =>
+  const submitAnswers = (selectedAnswers: SurveyAnswer[]) => {
+    forgetDraft();
     onSubmit(
       formatPlanningSurveyReply(
         survey.questions,
         selectedAnswers.map((answer) => (answer === SKIPPED_ANSWER ? null : answer)),
       ),
     );
+  };
   const sendReply = () => submitAnswers(answers);
   const selectAnswer = (answer: Exclude<SurveyAnswer, null>) => {
     const alreadySelected = answers[currentIndex] === answer;
@@ -50,14 +59,13 @@ export function PlanningSessionSurveyForm({
       return;
     }
     const nextAnswers = replaceAtIndex(answers, currentIndex, alreadySelected ? null : answer);
-    setAnswers(nextAnswers);
-    setCustomInputs((current) => replaceAtIndex(current, currentIndex, ""));
+    setDraft({
+      currentIndex: questionCount > 1 && !alreadySelected && !isLast ? currentIndex + 1 : currentIndex,
+      answers: nextAnswers,
+      customInputs: replaceAtIndex(customInputs, currentIndex, ""),
+    });
     if (questionCount === 1) {
       submitAnswers(nextAnswers);
-      return;
-    }
-    if (!alreadySelected && !isLast) {
-      setCurrentIndex((index) => index + 1);
     }
   };
 
@@ -105,12 +113,15 @@ export function PlanningSessionSurveyForm({
             value={customInputs[currentIndex] ?? ""}
             hasCurrentAnswer={hasCurrentAnswer}
             showSend={questionCount === 1}
-            onChange={(value) => {
-              setCustomInputs((current) => replaceAtIndex(current, currentIndex, value));
-              setAnswers((current) => replaceAtIndex(current, currentIndex, value.trim() || null));
-            }}
+            onChange={(value) =>
+              setDraft({
+                currentIndex,
+                answers: replaceAtIndex(answers, currentIndex, value.trim() || null),
+                customInputs: replaceAtIndex(customInputs, currentIndex, value),
+              })
+            }
             onKeyDown={(event) =>
-              handleSurveyEnter(event, isLast, hasCurrentAnswer, () => setCurrentIndex((index) => index + 1), sendReply)
+              handleSurveyEnter(event, isLast, hasCurrentAnswer, () => goTo(currentIndex + 1), sendReply)
             }
             onSend={sendReply}
             formStyle={formStyle}
@@ -122,8 +133,8 @@ export function PlanningSessionSurveyForm({
             isFirst={isFirst}
             isLast={isLast}
             canSend={hasCurrentAnswer}
-            onPrevious={() => setCurrentIndex((index) => index - 1)}
-            onNext={() => setCurrentIndex((index) => index + 1)}
+            onPrevious={() => goTo(currentIndex - 1)}
+            onNext={() => goTo(currentIndex + 1)}
             onSend={sendReply}
             formStyle={formStyle}
           />

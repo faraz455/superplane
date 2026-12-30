@@ -59,6 +59,7 @@ describe("WorkOrderIntentDocument", () => {
 
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     vi.stubGlobal("ResizeObserver", IntentDocumentResizeObserver);
   });
 

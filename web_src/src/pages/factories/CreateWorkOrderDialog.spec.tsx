@@ -161,6 +161,7 @@ describe("CreateWorkOrderDialog", () => {
     expect(screen.queryByRole("button", { name: /^Model:/ })).not.toBeInTheDocument();
   });
   beforeEach(() => {
+    sessionStorage.clear();
     createMutate.mockReset();
     dispatchMutate.mockReset();
     showErrorToast.mockReset();
@@ -262,6 +263,19 @@ describe("CreateWorkOrderDialog", () => {
     });
     expect(screen.queryByTestId("create-work-order-auto-start")).not.toBeInTheDocument();
     expect(dispatchMutate).not.toHaveBeenCalled();
+  });
+
+  it("shows the typed request again when a person closes and opens the dialog", async () => {
+    const user = userEvent.setup();
+    const first = renderDialog(REFUND_FACTORY);
+    await user.type(screen.getByTestId("work-order-description-input"), "Refunds fail on retry.");
+    await user.clear(screen.getByTestId("create-work-order-request-title"));
+    await user.type(screen.getByTestId("create-work-order-request-title"), "Fix refunds");
+    first.unmount();
+
+    renderDialog(REFUND_FACTORY);
+    expect(screen.getByTestId("work-order-description-input")).toHaveValue("Refunds fail on retry.");
+    expect(screen.getByTestId("create-work-order-request-title")).toHaveValue("Fix refunds");
   });
 
   it("hides the dictate button when speech recognition is missing", () => {

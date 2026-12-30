@@ -81,6 +81,8 @@ export function CreateWorkOrderRequestDialog({
   const contentRef = useRef<HTMLDivElement>(null);
   const stopDictationRef = useRef<() => void>(() => {});
   const form = useCreateWorkOrderRequestForm({
+    organizationId,
+    factoryId,
     open,
     description,
     isCreating,

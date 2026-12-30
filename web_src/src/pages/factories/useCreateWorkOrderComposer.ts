@@ -2,6 +2,7 @@ import { isSubscriptionActionCancelled } from "@/pages/factories/subscriptions/s
 import type { FactoriesWorkOrder } from "@/api-client";
 import { usePermissions } from "@/contexts/usePermissions";
 import { useCreateWorkOrder } from "@/hooks/useFactoryData";
+import { newTaskDraftKey, useSessionDraft } from "@/hooks/useSessionDraft";
 import { getApiErrorMessage } from "@/lib/errors";
 import { showErrorToast } from "@/lib/toast";
 import { useEffect, useRef, useState } from "react";
@@ -34,8 +35,11 @@ export function useCreateWorkOrderComposer({
   const createWorkOrder = useCreateWorkOrder(organizationId, factoryId);
   const { currentUserId } = usePermissions();
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const [title, setTitle, forgetTitle] = useSessionDraft(newTaskDraftKey("title", organizationId, factoryId), "");
+  const [description, setDescription, forgetDescription] = useSessionDraft(
+    newTaskDraftKey("description", organizationId, factoryId),
+    "",
+  );
   const [assigneeIds, setAssigneeIdsInternal] = useState<string[]>([]);
   const [titleError, setTitleError] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -84,6 +88,8 @@ export function useCreateWorkOrderComposer({
         ...(hasSelectedOwner.current ? { assigneeIds, unassigned: assigneeIds.length === 0 } : {}),
         ...(draft?.model ? { model: draft.model } : {}),
       });
+      forgetTitle();
+      forgetDescription();
       goToOrder(order);
     } catch (error) {
       if (isSubscriptionActionCancelled(error)) return;

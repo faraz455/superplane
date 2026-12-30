@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MAX_IMAGE_ATTACHMENTS } from "@/components/AgentSidebar/useImageAttachments";
+import { newTaskDraftKey, useSessionDraft } from "@/hooks/useSessionDraft";
 import type { UploadedWorkOrderFile } from "@/hooks/useWorkOrderFileUpload";
 import { showErrorToast } from "@/lib/toast";
 import { revokeWorkOrderFilePreviewUrl } from "@/lib/workOrderFiles";
@@ -17,6 +18,8 @@ import {
 import { derivedWorkOrderTitle, MAX_DERIVED_WORK_ORDER_TITLE_LENGTH } from "./lib/derivedWorkOrderTitle";
 
 export function useCreateWorkOrderRequestForm({
+  organizationId,
+  factoryId,
   open,
   description,
   isCreating,
@@ -26,6 +29,8 @@ export function useCreateWorkOrderRequestForm({
   onUploadFiles,
   initialAttachedFiles,
 }: {
+  organizationId?: string;
+  factoryId?: string;
   open: boolean;
   description: string;
   isCreating: boolean;
@@ -35,8 +40,8 @@ export function useCreateWorkOrderRequestForm({
   onUploadFiles?: (files: FileList | File[]) => Promise<UploadedWorkOrderFile[]>;
   initialAttachedFiles: UploadedWorkOrderFile[];
 }) {
-  const [title, setTitle] = useState("");
-  const [titleDirty, setTitleDirty] = useState(false);
+  const [title, setTitle] = useSessionDraft(newTaskDraftKey("title", organizationId, factoryId), "");
+  const [titleDirty, setTitleDirty] = useState(title !== "");
   const [attachedFiles, setAttachedFiles] = useState<UploadedWorkOrderFile[]>(initialAttachedFiles);
   const attachedFilesRef = useRef(attachedFiles);
   attachedFilesRef.current = attachedFiles;

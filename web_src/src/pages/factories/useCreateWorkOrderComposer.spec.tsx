@@ -25,6 +25,7 @@ describe("useCreateWorkOrderComposer", () => {
   const onCreated = vi.fn();
 
   beforeEach(() => {
+    sessionStorage.clear();
     createMutate.mockReset();
     onClose.mockReset();
     onCreated.mockReset();
@@ -62,6 +63,31 @@ describe("useCreateWorkOrderComposer", () => {
     await act(async () => {
       resolveCreate({ id: "order-1" });
     });
+  });
+
+  it("keeps the typed text after the dialog closes, until the task is created", async () => {
+    const args = { organizationId: "org-1", factoryId: "factory-1", onClose, onCreated };
+    const first = renderHook(() => useCreateWorkOrderComposer(args));
+    act(() => first.result.current.updateTitle("Ship refunds"));
+    act(() => first.result.current.updateDescription("Use the retry queue."));
+    first.unmount();
+
+    const second = renderHook(() => useCreateWorkOrderComposer(args));
+    expect(second.result.current.title).toBe("Ship refunds");
+    expect(second.result.current.description).toBe("Use the retry queue.");
+
+    createMutate.mockRejectedValueOnce(new Error("offline"));
+    await act(() => second.result.current.handleCreate());
+    second.unmount();
+    const third = renderHook(() => useCreateWorkOrderComposer(args));
+    expect(third.result.current.title).toBe("Ship refunds");
+
+    createMutate.mockResolvedValueOnce({ id: "order-1", number: "1" });
+    await act(() => third.result.current.handleCreate());
+    third.unmount();
+    const fourth = renderHook(() => useCreateWorkOrderComposer(args));
+    expect(fourth.result.current.title).toBe("");
+    expect(fourth.result.current.description).toBe("");
   });
 
   it("seeds assigneeIds with the current user once me resolves", () => {
