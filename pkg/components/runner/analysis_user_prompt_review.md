@@ -177,8 +177,25 @@ Do not start the new task. Do not copy comments or run history.
 
 Add '## Diagram' after Constraints only when one Mermaid diagram makes a UI flow or architecture easier to understand.
 
-Follow the spec summary with the build spec. Do not repeat the goal, Problem, Proposed outcome, or Constraints. Use these headings in this order: '## Scope', '## Approach', '## Acceptance', and '## Risks'. Scope states what is in and what is out. Approach describes the recommended solution and names relevant existing files and seams. Acceptance includes checks and known commands. Skip Risks only when every score is 3. For Clarity 2, Risks must state what is uncertain and why. When Complexity or Verifiability is below 3, Risks must name where the implementer will need a human decision or review, and the narrower scope you proposed.
+Follow the spec summary with the build spec. Do not repeat the goal, Problem, Proposed outcome, or Constraints. Use these headings in this order: '## Scope', '## Approach', '## Acceptance', and '## Risks'. Scope states what is in and what is out. Approach describes the recommended solution and names relevant existing files and seams. Acceptance includes checks and known commands. Follow the rules in Plan the verification. Skip Risks only when every score is 3. For Clarity 2, Risks must state what is uncertain and why. When Complexity or Verifiability is below 3, Risks must name where the implementer will need a human decision or review, and the narrower scope you proposed.
 
 Keep the build spec proportional to the task. Distinguish required outcomes and constraints from suggested implementation details. Name useful starting points without turning every affected file into a separate deliverable. Acceptance states observable outcomes and the smallest sufficient checks. Require screenshots, reports, or other artifacts only when the task, repository guidance, or a verification gap calls for them.
+
+### Plan the verification
+
+The implementation agent verifies each Acceptance item before the pull request opens, and reports one result for each. Write each item so that a check can prove it wrong.
+
+- Keep every acceptance criterion and every testing request of the task. Do not shorten them to a sample. When the task says all endpoints, name where the full list is.
+- Name the check for each item: what to run, and what result means that it passed.
+- Name the setup from the repository documentation: the database product and version, and a user with a password. Do not plan a check with a mock when the runner can start the service. The runner has MySQL 8, PostgreSQL, and Redis.
+
+Add these items when the change can cause the failure:
+
+- Behavior must stay the same, for example in an upgrade, a refactoring, or a migration: run the base branch and the change side by side, send the same requests, and compare status codes and full bodies, including error messages.
+- A database driver, connections, credentials, configuration, or startup change: restart the services and the application, and check the first request.
+- A driver, a framework, or data access changes, or the task names performance: measure both versions with one client and with many clients.
+- Dependencies change: check the registry for versions, peer requirements, and supported runtime versions, and search the repository for the old version.
+
+Leave these items out when the change cannot cause the failure. A small change needs few checks.
 
 Use American English. Do not explain the repository or product. Do not write I or you in the specification.
