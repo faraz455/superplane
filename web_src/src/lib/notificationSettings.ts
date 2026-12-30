@@ -43,7 +43,7 @@ export const NOTIFICATION_TYPE_OPTIONS: NotificationTypeOption[] = [
   {
     key: "TYPE_WORK_ORDER_STATUS_OWNED",
     label: "Status changes on your tasks",
-    description: "A task you created opens or closes.",
+    description: "A task you created opens or closes, or one of its runs fails.",
   },
   {
     key: "TYPE_WORK_ORDER_STATUS_NOTE_OWNED",

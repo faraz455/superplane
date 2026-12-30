@@ -133,6 +133,24 @@ func Test__FactoryNotificationConsumer(t *testing.T) {
 		assert.ElementsMatch(t, []string{creator.GetEmail(), starter.GetEmail()}, recipients)
 	})
 
+	t.Run("failed run notifies the owner and the task creator", func(t *testing.T) {
+		emailService := services.NewNoopEmailService()
+		consume(t, newConsumer(emailService), messages.FactoryWorkOrderNotificationMessage{
+			OrganizationID: r.Organization.ID.String(),
+			FactoryID:      factoryModel.ID.String(),
+			OrderID:        order.ID.String(),
+			EventType:      factoryevents.EventTypeOrderRunFailed,
+			RunName:        "Implement",
+		})
+
+		recipients := []string{}
+		for _, email := range emailService.SentWorkOrderNotificationEmails() {
+			recipients = append(recipients, email.ToEmail)
+			assert.Contains(t, email.Subject, "Implement failed")
+		}
+		assert.ElementsMatch(t, []string{owner.GetEmail(), creator.GetEmail()}, recipients)
+	})
+
 	t.Run("plan ready notifies the task creator and the session starter", func(t *testing.T) {
 		enableNotifications(t, creator.ID, models.UserNotificationSettingsParams{
 			WorkspaceScope: models.NotificationWorkspaceScopeAll,
@@ -550,6 +568,22 @@ func TestBuildWorkOrderNotificationContent_SubjectsUseTask(t *testing.T) {
 		assert.Equal(t, "[SP-42] The agent has a question", content.Subject)
 		assert.Equal(t, "The agent is waiting for an answer on SP-42.", content.Data.Summary)
 		assert.Equal(t, "Which service owns retries?", content.Data.Detail)
+	})
+
+	t.Run("run failed", func(t *testing.T) {
+		content := buildWorkOrderNotificationContent(
+			factoryModel,
+			order,
+			messages.FactoryWorkOrderNotificationMessage{
+				EventType:      factoryevents.EventTypeOrderRunFailed,
+				RunName:        "Implement",
+				FailedNodeName: "Commit and push",
+			},
+			"An automation",
+		)
+		assert.Equal(t, "[SP-42] Implement failed", content.Subject)
+		assert.Equal(t, "Implement failed on SP-42. Open the task to read the error and to run it again.", content.Data.Summary)
+		assert.Equal(t, "Failed step: Commit and push", content.Data.Detail)
 	})
 
 	t.Run("plan ready", func(t *testing.T) {

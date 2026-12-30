@@ -400,6 +400,13 @@ func workOrderNotificationCandidates(
 		if order.CreatedByID != nil {
 			add(*order.CreatedByID, models.NotificationTypeWorkOrderStatusOwned)
 		}
+	case factory.EventTypeOrderRunFailed:
+		for _, assignee := range order.Assignees {
+			add(assignee.UserID, models.NotificationTypeWorkOrderStatusOwned)
+		}
+		if order.CreatedByID != nil {
+			add(*order.CreatedByID, models.NotificationTypeWorkOrderStatusOwned)
+		}
 	case factory.EventTypeOrderStatusNoteUpdated:
 		for _, assignee := range order.Assignees {
 			add(assignee.UserID, models.NotificationTypeWorkOrderStatusNoteOwned)
@@ -487,6 +494,16 @@ func buildWorkOrderNotificationContent(
 	case factory.EventTypeOrderPlanReady:
 		content.Subject = fmt.Sprintf("[%s] Plan is ready", orderKey)
 		content.Data.Summary = fmt.Sprintf("Refinement finished and the plan is ready for %s.", orderKey)
+	case factory.EventTypeOrderRunFailed:
+		runName := message.RunName
+		if runName == "" {
+			runName = "A run"
+		}
+		content.Subject = fmt.Sprintf("[%s] %s failed", orderKey, runName)
+		content.Data.Summary = fmt.Sprintf("%s failed on %s. Open the task to read the error and to run it again.", runName, orderKey)
+		if message.FailedNodeName != "" {
+			content.Data.Detail = truncateNotificationDetail(fmt.Sprintf("Failed step: %s", message.FailedNodeName))
+		}
 	default:
 		content.Subject = fmt.Sprintf("[%s] Task update", orderKey)
 		content.Data.Summary = fmt.Sprintf("%s updated %s.", actorName, orderKey)

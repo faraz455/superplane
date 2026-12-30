@@ -42,6 +42,10 @@ type FactoryWorkOrderNotificationMessage struct {
 	// SessionStarterUserID is the user who started the planning session,
 	// when that person is not already the task creator.
 	SessionStarterUserID string `json:"session_starter_user_id,omitempty"`
+	// RunName and FailedNodeName describe a run-failed notification. They
+	// are names from the automation, never output of the task.
+	RunName        string `json:"run_name,omitempty"`
+	FailedNodeName string `json:"failed_node_name,omitempty"`
 }
 
 func (m FactoryWorkOrderNotificationMessage) Publish() error {

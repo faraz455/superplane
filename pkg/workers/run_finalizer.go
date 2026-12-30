@@ -454,6 +454,7 @@ func (w *RunFinalizer) finalizeRun(workflowID, runID uuid.UUID, trigger string) 
 	// fan-out above; admitted orders are other work orders whose queued →
 	// started transition the UI would otherwise miss until their run starts.
 	publishPlanningBoardStatusForRun(w.logger, runID)
+	messages.PublishWorkOrderRunFailed(database.Conn(), runID)
 
 	for _, update := range factoryOrderUpdates {
 		if update.closed {

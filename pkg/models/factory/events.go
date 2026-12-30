@@ -51,6 +51,10 @@ const (
 	// ended and the planning spec artifact exists. It does not back a
 	// timeline event.
 	EventTypeOrderPlanReady = "order.plan_ready"
+	// EventTypeOrderRunFailed is a notification-only reason: a line run of
+	// an open task failed and waits for a person. It does not back a
+	// timeline event.
+	EventTypeOrderRunFailed = "order.run_failed"
 
 	// Factory line events
 	EventTypeLineStepExecutionQueued   = "step.execution.queued"

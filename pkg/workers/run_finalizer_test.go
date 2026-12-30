@@ -2,6 +2,7 @@ package workers
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/superplanehq/superplane/pkg/database"
 	"github.com/superplanehq/superplane/pkg/grpc/actions/messages"
 	"github.com/superplanehq/superplane/pkg/models"
+	factoryevents "github.com/superplanehq/superplane/pkg/models/factory"
 	pb "github.com/superplanehq/superplane/pkg/protos/canvases"
 	"github.com/superplanehq/superplane/pkg/registry"
 	testconsumer "github.com/superplanehq/superplane/test/consumer"
@@ -1708,6 +1710,83 @@ func Test__RunFinalizer__FinalizeRunAdvancesFactoryLineInSameTransaction(t *test
 	require.NoError(t, err)
 	assert.Equal(t, 1, secondExecution.StepIndex)
 	assert.Equal(t, secondApp.Name, secondExecution.StepName)
+}
+
+func Test__RunFinalizer__NotifiesWhenALineRunFails(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		result    string
+		orderOpen bool
+		notifies  bool
+	}{
+		{name: "failed run of an open task", result: models.CanvasNodeExecutionResultFailed, orderOpen: true, notifies: true},
+		{name: "failed run of a closed task", result: models.CanvasNodeExecutionResultFailed},
+		{name: "passed run", result: models.CanvasNodeExecutionResultPassed, orderOpen: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := support.Setup(t)
+			defer r.Close()
+
+			factory, err := models.CreateFactory(database.Conn(), r.Organization.ID, support.RandomName("factory"), "", "")
+			require.NoError(t, err)
+			order, err := factory.CreateWorkOrder(database.Conn(), "Ship feature", "", &r.User, nil, nil)
+			require.NoError(t, err)
+			dispatchWorkOrderForTest(t, order)
+			line, err := factory.CreateLine(database.Conn(), "ship", nil)
+			require.NoError(t, err)
+			app, entrypoint := support.CreateFactoryAppWithOnRunTrigger(t, r, factory.ID, "Implement", "start")
+			require.NoError(t, line.Update(database.Conn(), nil, []models.FactoryLineStep{
+				{Type: models.FactoryLineStepTypeRunApp, AppID: app.ID, Entrypoint: entrypoint},
+			}, nil))
+
+			var result *models.FactoryLineStepResult
+			require.NoError(t, database.Conn().Transaction(func(tx *gorm.DB) error {
+				var startErr error
+				_, result, startErr = line.Dispatch(tx, order)
+				return startErr
+			}))
+			require.NoError(t, database.Conn().Model(result.Run).Update("state", models.CanvasRunStateStarted).Error)
+			event := support.EmitCanvasEventForNode(t, app.ID, entrypoint, "default", nil)
+			require.NoError(t, event.Routed())
+			execution := support.CreateCanvasNodeExecution(t, app.ID, "agent", event.ID, event.ID)
+			require.NoError(t, database.Conn().Model(execution).Updates(map[string]any{
+				"run_id":         result.Run.ID,
+				"state":          models.CanvasNodeExecutionStateFinished,
+				"result":         test.result,
+				"result_reason":  models.CanvasNodeExecutionResultReasonError,
+				"result_message": "secret output of the task",
+			}).Error)
+			node, err := models.FindCanvasNode(database.Conn(), app.ID, "agent")
+			require.NoError(t, err)
+			if !test.orderOpen {
+				require.NoError(t, database.Conn().Model(order).Update("state", models.FactoryWorkOrderStateClosed).Error)
+			}
+
+			var sent []messages.FactoryWorkOrderNotificationMessage
+			defer messages.SetWorkOrderNotificationPublisherForTest(func(message messages.FactoryWorkOrderNotificationMessage) error {
+				sent = append(sent, message)
+				return nil
+			})()
+
+			amqpURL, _ := config.RabbitMQURL()
+			finalizer := NewRunFinalizer(amqpURL, r.Registry)
+			require.NoError(t, finalizer.finalizeRun(app.ID, result.Run.ID, runFinalizerTriggerExecutionFinished))
+			require.NoError(t, finalizer.finalizeRun(app.ID, result.Run.ID, runFinalizerTriggerSweep))
+
+			if !test.notifies {
+				assert.Empty(t, sent)
+				return
+			}
+			require.Len(t, sent, 1)
+			assert.Equal(t, factoryevents.EventTypeOrderRunFailed, sent[0].EventType)
+			assert.Equal(t, order.ID.String(), sent[0].OrderID)
+			assert.Equal(t, app.Name, sent[0].RunName)
+			assert.Equal(t, node.Name, sent[0].FailedNodeName)
+			body, err := json.Marshal(sent[0])
+			require.NoError(t, err)
+			assert.NotContains(t, string(body), "secret output")
+		})
+	}
 }
 
 func Test__RunFinalizer__FinalizeRunRollsBackWhenFactoryLineAdvanceFails(t *testing.T) {
