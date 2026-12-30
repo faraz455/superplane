@@ -149,7 +149,7 @@ describe("MobileTaskActivity console cards", () => {
 
     const column = screen.getByTestId("mobile-task-column-implement");
     expect(screen.getByTestId("mobile-task-column-marker-implement")).toHaveAttribute("data-status", "running");
-    expect(within(column).getByText("1 agent run")).toBeInTheDocument();
+    expect(within(column).getByText("1 run")).toBeInTheDocument();
     expect(within(column).getAllByText("Implementation").length).toBeGreaterThanOrEqual(1);
   });
 

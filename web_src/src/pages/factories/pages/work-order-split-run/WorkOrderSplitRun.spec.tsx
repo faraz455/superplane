@@ -1111,8 +1111,8 @@ describe("WorkOrderSplitRunPopup", () => {
     expect(within(verify).getByRole("button", { name: "Toggle Read the requested changes" })).toBeInTheDocument();
     expect(within(verify).queryByRole("button", { name: /View \d+ runs/ })).not.toBeInTheDocument();
     const header = within(verify).getByTestId(/^redesign-console-card-header-/);
-    expect(within(header).getByText("2 agent runs")).toBeInTheDocument();
-    expect(within(header).queryByRole("button", { name: /agent run/ })).not.toBeInTheDocument();
+    expect(within(header).getByText("2 runs")).toBeInTheDocument();
+    expect(within(header).queryByRole("button", { name: /^\d+ runs?$/ })).not.toBeInTheDocument();
   });
 
   it("shows the agent run count as a badge on the card", () => {
@@ -1123,10 +1123,10 @@ describe("WorkOrderSplitRunPopup", () => {
       .closest("[data-testid^='redesign-console-automation-']") as HTMLElement;
     const header = within(implement).getByTestId(/^redesign-console-card-header-/);
 
-    expect(within(header).getByText("1 agent run")).toBeInTheDocument();
+    expect(within(header).getByText("1 run")).toBeInTheDocument();
     expect(within(header).queryByText(/\d+ artifacts?/)).not.toBeInTheDocument();
     expect(within(header).queryByText(/\d+ checks?/)).not.toBeInTheDocument();
-    expect(within(header).queryByRole("button", { name: /agent run/ })).not.toBeInTheDocument();
+    expect(within(header).queryByRole("button", { name: /^\d+ runs?$/ })).not.toBeInTheDocument();
     expect(within(header).queryByRole("button", { name: "Full log" })).not.toBeInTheDocument();
   });
 

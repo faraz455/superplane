@@ -455,7 +455,7 @@ describe("MobileTaskDetailPage phase log", () => {
     expect(await screen.findByTestId("mobile-task-activity")).toBeInTheDocument();
     expect(screen.getByTestId("mobile-task-column-implement")).toHaveTextContent("Implement");
     expect(screen.getByTestId("mobile-task-column-implement")).toHaveTextContent("Implementation");
-    expect(screen.getByText("1 agent run")).toBeInTheDocument();
+    expect(screen.getByText("1 run")).toBeInTheDocument();
     expect(screen.queryByTestId("split-run-intent-composer")).not.toBeInTheDocument();
     expect(findPlanningSession).not.toHaveBeenCalled();
   });

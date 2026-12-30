@@ -24,7 +24,8 @@ export function StepOutputCounts({
   }
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      <CountBadge label={outputCountLabel(runCount, "agent run", "agent runs")} />
+      {/* Not "agent runs": a run can also be without an agent, and the card cannot tell while it is closed. */}
+      <CountBadge label={outputCountLabel(runCount, "run", "runs")} />
     </div>
   );
 }

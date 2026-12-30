@@ -491,7 +491,7 @@ describe("LinesPage custom Backlog runs", () => {
         if (state !== "STATE_CANCELLING") {
           expect(within(stage).getByRole("button", { name: "Stop" })).toBeInTheDocument();
         }
-        expect(stage).toHaveTextContent("1 agent run");
+        expect(stage).toHaveTextContent("1 run");
         expect(screen.getByTestId("split-run-intent-document")).toBeInTheDocument();
 
         await user.click(screen.getByRole("button", { name: "Close" }));
@@ -520,7 +520,7 @@ describe("LinesPage custom Backlog runs", () => {
         await user.click(await screen.findByRole("button", { name: /Backlog automations/ }));
         await waitFor(() =>
           expect(screen.getByTestId("redesign-console-automation-inspect-task-inspect-task")).toHaveTextContent(
-            "2 agent runs",
+            "2 runs",
           ),
         );
         expect(listRuns.mock.calls.filter(([options]) => options.query?.before)).toHaveLength(1);

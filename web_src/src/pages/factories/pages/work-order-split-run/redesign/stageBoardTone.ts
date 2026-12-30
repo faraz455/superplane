@@ -20,7 +20,7 @@ export const STAGE_MARKER = {
   pending: "bg-muted text-muted-foreground dark:bg-[#303A35] dark:text-[#9DA6A2]",
 } as const;
 
-/** A count or "1 agent run" chip next to a title. */
+/** A count or "1 run" chip next to a title. */
 export const STAGE_CHIP =
   "h-5 min-w-5 justify-center rounded-[4px] border-0 bg-muted px-1.5 text-[12px] font-normal text-muted-foreground dark:bg-[#2B3032]";
 
