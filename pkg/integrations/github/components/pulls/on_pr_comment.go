@@ -39,6 +39,7 @@ The content filter checks the current comment body. Adding a matching mention in
 - **Repository**: Select the GitHub repository to monitor
 - **Content Filter**: Optional filter on comments. Mentions that start with @ match as an exact GitHub username. Other values are regular expressions.
 - **Ignore Bots**: Skip comments written by GitHub Apps and bots
+- **Trusted Authors Only**: Skip people who do not have the triage role or higher in the repository. Allowed bots still start a run
 - **Allowed Bots**: React to comments from these GitHub Apps or bots even when the comment does not match the content filter. Enter the bot login, for example coderabbitai.
 
 ## Event Data
@@ -144,6 +145,18 @@ func (p *OnPRComment) HandleWebhook(ctx core.WebhookRequestContext) (int, *core.
 	if !matched {
 		ctx.Logger.Info("Ignoring event - content filter did not match")
 		return http.StatusOK, nil, nil
+	}
+
+	if config.TrustedAuthorsOnly && !bypassFilter {
+		trusted, err := trustedAuthor(ctx, eventType, data)
+		if err != nil {
+			ctx.Logger.Errorf("Failed to check the author: %v", err)
+			return http.StatusInternalServerError, nil, err
+		}
+		if !trusted {
+			ctx.Logger.Info("Ignoring event - the author has no triage role in the repository")
+			return http.StatusOK, nil, nil
+		}
 	}
 
 	if err := ctx.Events.Emit("github.prComment", data); err != nil {

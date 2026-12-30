@@ -43,6 +43,7 @@ When review submissions are enabled, this trigger also accepts submitted reviews
 - **Include Review Submissions**: Also start a run when a pull request review is submitted
 - **Comment Scope**: All comments, or replies only
 - **Ignore Bots**: Skip comments and reviews written by GitHub Apps and bots
+- **Trusted Authors Only**: Skip people who do not have the triage role or higher in the repository. Allowed bots still start a run
 - **Allowed Bots**: React to comments and reviews from these GitHub Apps or bots even when they do not match the content filter. Enter the bot login, for example coderabbitai.
 
 ## Event Data
@@ -183,6 +184,18 @@ func (p *OnPRReviewComment) HandleWebhook(ctx core.WebhookRequestContext) (int, 
 	if !matched {
 		ctx.Logger.Info("Ignoring event - content filter did not match")
 		return http.StatusOK, nil, nil
+	}
+
+	if config.TrustedAuthorsOnly && !bypassFilter {
+		trusted, err := trustedAuthor(ctx, eventType, data)
+		if err != nil {
+			ctx.Logger.Errorf("Failed to check the author: %v", err)
+			return http.StatusInternalServerError, nil, err
+		}
+		if !trusted {
+			ctx.Logger.Info("Ignoring event - the author has no triage role in the repository")
+			return http.StatusOK, nil, nil
+		}
 	}
 
 	if err := ctx.Events.Emit("github.prReviewComment", data); err != nil {

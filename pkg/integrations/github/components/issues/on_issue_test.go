@@ -463,6 +463,22 @@ func Test__OnIssue__HandleWebhook(t *testing.T) {
 		assert.Len(t, httpCtx.Requests, 1)
 	})
 
+	t.Run("a reader is a collaborator only of a private repository", func(t *testing.T) {
+		for private, expected := range map[bool]int{true: 1, false: 0} {
+			body := []byte(fmt.Sprintf(`{"action":"opened","repository":{"full_name":"acme/widgets","private":%t},"issue":{"user":{"login":"stranger"}}}`, private))
+			events := &contexts.EventContext{}
+			httpCtx := &contexts.HTTPContext{Responses: []*http.Response{mocks.GitHubResponse(http.StatusOK, `{"permission":"read","role_name":"read"}`)}}
+
+			code, _, err := trigger.HandleWebhook(signedIssueContext(body, map[string]any{
+				"repository": "acme/widgets", "actions": []string{"opened"}, "authorsWithAccess": true,
+			}, events, httpCtx))
+
+			assert.Equal(t, http.StatusOK, code)
+			assert.NoError(t, err)
+			assert.Equal(t, expected, events.Count(), "private: %t", private)
+		}
+	})
+
 	t.Run("missing author login does not call GitHub", func(t *testing.T) {
 		body := []byte(`{"action":"opened","issue":{}}`)
 		events := &contexts.EventContext{}

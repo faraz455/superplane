@@ -280,7 +280,7 @@ func (i *OnIssue) HandleWebhook(ctx core.WebhookRequestContext) (int, *core.Webh
 	}
 
 	if config.AuthorsWithAccess {
-		allowed, code, accessErr := authorHasRepositoryAccess(ctx, common.EventRepository(data, config.Repository), issueAuthorLogin(data))
+		allowed, code, accessErr := authorHasRepositoryAccess(ctx, common.EventRepository(data, config.Repository), issueAuthorLogin(data), publicRepository(data))
 		if accessErr != nil || !allowed {
 			return code, nil, accessErr
 		}
@@ -427,7 +427,13 @@ func issueField(data map[string]any, name string) any {
 	return issue[name]
 }
 
-func authorHasRepositoryAccess(ctx core.WebhookRequestContext, repository, login string) (bool, int, error) {
+func publicRepository(data map[string]any) bool {
+	repository, _ := data["repository"].(map[string]any)
+	private, known := repository["private"].(bool)
+	return known && !private
+}
+
+func authorHasRepositoryAccess(ctx core.WebhookRequestContext, repository, login string, public bool) (bool, int, error) {
 	if login == "" {
 		ctx.Logger.Info("Ignoring event - issue author login is missing")
 		return false, http.StatusOK, nil
@@ -449,6 +455,11 @@ func authorHasRepositoryAccess(ctx core.WebhookRequestContext, repository, login
 	}
 	if level == issuePermissionNone {
 		ctx.Logger.Infof("Ignoring event - author %q has no repository access", login)
+		return false, http.StatusOK, nil
+	}
+	// Everyone has the read permission on a public repository.
+	if public && !common.RepositoryPermissionAllowsTriage(permission) {
+		ctx.Logger.Infof("Ignoring event - author %q is not a collaborator of the public repository", login)
 		return false, http.StatusOK, nil
 	}
 	return true, http.StatusOK, nil

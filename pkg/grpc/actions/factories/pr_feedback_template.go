@@ -537,6 +537,8 @@ func prFeedbackTriggerConfiguration(mention string, ignoreBots bool, allowedBots
 		"repository":    models.WorkspaceRepositoriesExpression,
 		"contentFilter": mention,
 		"ignoreBots":    ignoreBots,
+		// Anyone can comment on a public pull request, and the agent can push.
+		"trustedAuthorsOnly": true,
 	}
 	if len(allowedBots) > 0 {
 		configuration["allowedBots"] = allowedBotsNodeValue(allowedBots)

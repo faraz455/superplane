@@ -31,6 +31,7 @@ type prCommentTriggerConfiguration struct {
 	AllowedBots              []string `json:"allowedBots" mapstructure:"allowedBots"`
 	IncludeReviewSubmissions *bool    `json:"includeReviewSubmissions" mapstructure:"includeReviewSubmissions"`
 	CommentScope             string   `json:"commentScope" mapstructure:"commentScope"`
+	TrustedAuthorsOnly       bool     `json:"trustedAuthorsOnly" mapstructure:"trustedAuthorsOnly"`
 }
 
 func (c prCommentTriggerConfiguration) includeReviewSubmissions() bool {
@@ -54,6 +55,7 @@ func prCommentConfigurationFields() []configuration.Field {
 		prCommentBaseConfigurationFields(),
 		ignoreBotsConfigurationField(),
 		allowedBotsConfigurationField(),
+		trustedAuthorsOnlyConfigurationField(),
 	)
 }
 
@@ -85,6 +87,7 @@ func prReviewCommentConfigurationFields() []configuration.Field {
 		},
 		ignoreBotsConfigurationField(),
 		allowedBotsConfigurationField(),
+		trustedAuthorsOnlyConfigurationField(),
 	)
 }
 
@@ -121,6 +124,17 @@ func ignoreBotsConfigurationField() configuration.Field {
 		Required:    false,
 		Default:     false,
 		Description: "Skip comments and reviews written by GitHub Apps and bots.",
+	}
+}
+
+func trustedAuthorsOnlyConfigurationField() configuration.Field {
+	return configuration.Field{
+		Name:        "trustedAuthorsOnly",
+		Label:       "Trusted Authors Only",
+		Type:        configuration.FieldTypeBool,
+		Required:    false,
+		Default:     false,
+		Description: "Start a run only when the author has the triage role or a higher role in the repository. Use this when an agent acts on the comment, because anyone can comment on a public pull request. Allowed bots still start a run.",
 	}
 }
 
@@ -376,6 +390,26 @@ func prCommentAuthorDecision(config prCommentTriggerConfiguration, eventType str
 		return true, false
 	}
 	return false, allowed
+}
+
+// trustedAuthor asks GitHub for the role of the author. An error stops the
+// event, because an unknown author must not start a run.
+func trustedAuthor(ctx core.WebhookRequestContext, eventType string, data map[string]any) (bool, error) {
+	login := authorLogin(eventType, data)
+	repository, _ := data["repository"].(map[string]any)
+	fullName, _ := repository["full_name"].(string)
+	if login == "" || fullName == "" {
+		return false, nil
+	}
+	client, err := common.NewClient(ctx.Integration, ctx.HTTP)
+	if err != nil {
+		return false, fmt.Errorf("failed to initialize GitHub client: %w", err)
+	}
+	permission, _, err := client.GetRepositoryPermissionLevel(context.Background(), fullName, login)
+	if err != nil {
+		return false, fmt.Errorf("failed to get the role of the author: %w", err)
+	}
+	return common.RepositoryPermissionAllowsTriage(permission), nil
 }
 
 func authorLogin(eventType string, data map[string]any) string {

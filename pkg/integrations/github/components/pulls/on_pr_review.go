@@ -50,6 +50,7 @@ A review with several comments therefore produces one run, not one run per comme
 - **Repository**: Select the GitHub repository to monitor
 - **Content Filter**: Optional filter on the review summary and inline comments. Mentions that start with @ match as an exact GitHub username. Other values are regular expressions.
 - **Ignore Bots**: Skip reviews written by GitHub Apps and bots
+- **Trusted Authors Only**: Skip people who do not have the triage role or higher in the repository. Allowed bots still start a run
 - **Allowed Bots**: React to reviews from these GitHub Apps or bots even when the review does not match the content filter. Enter the bot login, for example coderabbitai.
 
 ## Event Data
@@ -205,6 +206,18 @@ func processSubmittedReview(ctx core.WebhookRequestContext, config prCommentTrig
 	if !matched {
 		ctx.Logger.Info("Ignoring event - content filter did not match")
 		return http.StatusOK, nil, nil
+	}
+
+	if config.TrustedAuthorsOnly && !bypassFilter {
+		trusted, err := trustedAuthor(ctx, eventType, data)
+		if err != nil {
+			ctx.Logger.Errorf("Failed to check the author: %v", err)
+			return http.StatusInternalServerError, nil, err
+		}
+		if !trusted {
+			ctx.Logger.Info("Ignoring event - the author has no triage role in the repository")
+			return http.StatusOK, nil, nil
+		}
 	}
 
 	commentMaps, err := reviewCommentsAsMaps(comments)
