@@ -7,13 +7,11 @@
  */
 
 const { execFileSync } = require("node:child_process");
-const fs = require("node:fs");
 const path = require("node:path");
 
-const { taskDirectory, writeJSONAtomically } = require("./files");
 const { repositoryDirectories, workspaceRoot } = require("./pull_requests");
+const { readReport, saveReport } = require("./verification_report");
 
-const REPORT_FILE = "verification.json";
 // The report has a fixed key, so a new report replaces the old one and a
 // reviewer can find it.
 const REPORT_KEY = "verification";
@@ -155,16 +153,8 @@ async function reportVerification(input, client) {
       },
     ],
   });
-  writeJSONAtomically(path.join(taskDirectory(client.env), REPORT_FILE), report);
+  saveReport(client.env, report);
   return { status: "reported", summary: headline(results) };
-}
-
-function readReport(env) {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(taskDirectory(env), REPORT_FILE), "utf8"));
-  } catch (_error) {
-    return null;
-  }
 }
 
 /**

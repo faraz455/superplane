@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { SuperPlaneError } = require("../errors");
 const { writeJSONAtomically } = require("./files");
+const { needsDraft } = require("./verification_report");
 
 const LEFTOVER_COMMIT_MESSAGE = "chore: include remaining changes";
 const MAX_TITLE_LENGTH = 256;
@@ -284,7 +285,7 @@ async function publishPullRequest(input, { directory, primary }, client, timeout
       base,
       title: input.title,
       body: String(input.body || ""),
-      draft: input.draft === true || String(env.DRAFT_PULL_REQUESTS || "").trim() === "true",
+      draft: input.draft === true || String(env.DRAFT_PULL_REQUESTS || "").trim() === "true" || needsDraft(env),
     });
   } catch (error) {
     throw withRetryAdvice(error);
@@ -387,7 +388,7 @@ const OPEN_PULL_REQUEST = {
         title: { type: "string", maxLength: MAX_TITLE_LENGTH, description: "The pull request title." },
         body: { type: "string", description: "Optional. The pull request description in Markdown." },
         base: { type: "string", description: "Optional. The base branch. The default is the task branch for repo and the repository default branch for other repositories." },
-        draft: { type: "boolean", description: "Optional. When the draft setting is false or absent, omit this argument or pass false. Pass true only if the task description or approved specification explicitly requests a draft. Do not infer a draft request from incomplete work, failed checks, repository convention, or agent preference. When DRAFT_PULL_REQUESTS is true, create a draft. Updating an existing pull request does not change its draft state." },
+        draft: { type: "boolean", description: "Optional. When the draft setting is false or absent, omit this argument or pass false. Pass true only if the task description or approved specification explicitly requests a draft. Do not infer a draft request from incomplete work, failed checks, repository convention, or agent preference. When DRAFT_PULL_REQUESTS is true, create a draft. The tool creates a draft by itself when the verification report has a failed requirement or no passed requirement. Updating an existing pull request does not change its draft state." },
       },
       required: ["title"],
     },

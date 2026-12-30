@@ -307,6 +307,24 @@ async function waitFor(condition, timeoutMs = 30000) {
   }
 }
 
+test("open_pull_request opens a draft when the verification does not support a merge", async () => {
+  const { root, env, checkout } = workspace("repo", { BASE: "main" });
+  featureCommit(checkout, env);
+  for (const [results, draft] of [
+    [["passed", "not_verified"], false],
+    [["passed", "failed"], true],
+    [["not_verified"], true],
+  ]) {
+    const report = { results: results.map((result) => ({ result })), repositories: {} };
+    fs.writeFileSync(path.join(root, "verification.json"), JSON.stringify(report));
+    const client = recordingClient(env);
+
+    await call("open_pull_request", { title: "Change" }, client);
+
+    assert.equal(client.requests[0].body.draft, draft, results.join(", "));
+  }
+});
+
 test("list_pull_requests reads the pull requests of the task", async () => {
   const client = recordingClient({});
 

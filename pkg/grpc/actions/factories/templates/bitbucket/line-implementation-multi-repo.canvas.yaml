@@ -180,7 +180,7 @@ spec:
               2/ Do not push branches or open pull requests in another way.
               3/ When no repository has new commits, do not open a pull request. Reply in one sentence and stop.
 
-              Open pull requests ready for review unless the task plan explicitly requires a draft. Pass draft: true only when the plan requires it. Do not choose draft status because checks are pending or work is incomplete. The workspace can also require drafts through DRAFT_PULL_REQUESTS=true. Do not change this environment variable or convert an existing pull request to apply this setting.
+              Open pull requests ready for review unless the task plan explicitly requires a draft. Pass draft: true only when the plan requires it. Do not choose draft status because checks are pending or work is incomplete. The tool opens a draft by itself when a requirement failed or when none passed. The workspace can also require drafts through DRAFT_PULL_REQUESTS=true. Do not change this environment variable or convert an existing pull request to apply this setting.
 
               Pull request title and description:
 
@@ -194,6 +194,7 @@ spec:
               - Explain the problem and resulting behavior. Match the detail to the scope of the change.
               - For English text, use Simplified Technical English: short sentences, active voice, and familiar words.
               - Omit local check results and risk assessments. They are reported separately.
+              - Name each requirement that failed or that could not be verified, with the reason. The reviewer must see it without another report.
               - Name each known limitation and each behavior that changes for users. Do not state that something is unchanged when the verification found a difference.
               - Keep required repository content and migration or deployment steps. Otherwise, use only paragraphs or sections that help review.
 
