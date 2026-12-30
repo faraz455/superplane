@@ -177,7 +177,8 @@ func newPlanningActivityTestDatabase(ctx context.Context, t *testing.T) *sql.DB 
 	_, err := admin.ExecContext(ctx, `CREATE DATABASE "`+name+`"`)
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		// A loaded computer can need long to drop a database.
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		_, err := admin.ExecContext(cleanupCtx, `DROP DATABASE "`+name+`"`)
 		assert.NoError(t, err)
