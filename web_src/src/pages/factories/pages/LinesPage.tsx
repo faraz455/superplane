@@ -23,7 +23,6 @@ import {
   useDeleteFactoryAutomation,
   useFactoryAutomations,
   useFactoryBoardWorkOrders,
-  type FactoryBoardColumnPage,
   type FactoryBoardWorkOrdersOptions,
   useUpdateFactoryLine,
   useWorkOrder,
@@ -191,7 +190,7 @@ import type { WorkOrderListState } from "../lib/useWorkOrderListState";
 import { useWorkspaceWorkOrderListState } from "@/hooks/useWorkspaceWorkOrderListState";
 import { useWorkOrdersHeaderShortcuts } from "../lib/useWorkOrdersHeaderShortcuts";
 import { buildAssigneeFilterOptions, buildSourceFilterOptions } from "../lib/workOrderFilterOptions";
-import { BoardNoMatchNotice, type BoardLoadMore } from "../workOrders/WorkOrdersEmptyStates";
+import { BoardMatchNotice } from "../workOrders/WorkOrdersEmptyStates";
 import { FilterChips } from "../workOrders/header/FilterChips";
 import { FilterMenu } from "../workOrders/header/FilterMenu";
 import { ScopePills, type ScopePillOption } from "../workOrders/header/ScopePills";
@@ -332,6 +331,7 @@ function boardWorkOrdersPageOptions(
   return {
     ...boardWorkOrderScopeQuery(lineBoardWorkOrderScope(state.scope), state.filters.assigneeIds, currentUserId),
     ...(state.filters.taskLabelIds.length ? { labelIds: state.filters.taskLabelIds } : {}),
+    search: state.search,
     done: {
       lineId,
       results: boardDoneResultsForStatuses(state.filters.statuses),
@@ -454,6 +454,7 @@ export function LinesPage() {
     backlog: backlogPage,
     open: openPage,
     done: donePage,
+    search: taskSearch,
   } = useFactoryBoardWorkOrders(
     organizationId,
     factoryId,
@@ -953,10 +954,20 @@ export function LinesPage() {
               workOrders={workOrders}
               factory={factory}
               state={listState}
-              noMatch={
-                listState.hasActiveFilters && !workOrdersLoading && !isPlaceholderData && visibleWorkOrders.length === 0
+              matchNotice={
+                listState.hasActiveFilters && !workOrdersLoading && !isPlaceholderData ? (
+                  <BoardMatchNotice
+                    matches={{
+                      hasMatch: visibleWorkOrders.length > 0,
+                      backlog: backlogPage,
+                      open: openPage,
+                      done: donePage,
+                      search: taskSearch,
+                    }}
+                    onShowAll={listState.resetView}
+                  />
+                ) : undefined
               }
-              noMatchLoadMore={boardLoadMore([backlogPage, openPage, donePage])}
               hostedCreditHeaderKicker={hostedCreditHeaderKicker}
               nextStepsRestore={
                 nextStepsCollapsed && nextStepBanner ? (
@@ -1111,28 +1122,13 @@ export function LinesPage() {
   );
 }
 
-/** Loads the next page of each column that has one. Undefined when all tasks are loaded. */
-function boardLoadMore(
-  pages: Pick<FactoryBoardColumnPage, "hasNextPage" | "isFetching" | "fetchNextPage">[],
-): BoardLoadMore | undefined {
-  const withMore = pages.filter((page) => page.hasNextPage);
-  if (withMore.length === 0) {
-    return undefined;
-  }
-  return {
-    isLoading: withMore.some((page) => page.isFetching),
-    onLoadMore: () => withMore.forEach((page) => page.fetchNextPage()),
-  };
-}
-
 function LineDetailHeader({
   organizationId,
   routeSegment,
   workOrders,
   factory,
   state,
-  noMatch,
-  noMatchLoadMore,
+  matchNotice,
   hostedCreditHeaderKicker,
   nextStepsRestore,
   intakes,
@@ -1148,8 +1144,7 @@ function LineDetailHeader({
   workOrders: FactoriesWorkOrder[];
   factory: FactoriesFactory | null;
   state: WorkOrderListState;
-  noMatch: boolean;
-  noMatchLoadMore?: BoardLoadMore;
+  matchNotice?: ReactNode;
   hostedCreditHeaderKicker?: ReactNode;
   nextStepsRestore?: ReactNode;
   intakes: FactoriesFactoryIntake[];
@@ -1249,7 +1244,7 @@ function LineDetailHeader({
           </>
         }
         belowRow={
-          visibleFilterCount > 0 || noMatch ? (
+          visibleFilterCount > 0 || matchNotice ? (
             <>
               {visibleFilterCount > 0 ? (
                 <FilterChips
@@ -1259,7 +1254,7 @@ function LineDetailHeader({
                   showPullRequestMerge={showPullRequestMerge}
                 />
               ) : null}
-              {noMatch ? <BoardNoMatchNotice onShowAll={state.resetView} loadMore={noMatchLoadMore} /> : null}
+              {matchNotice}
             </>
           ) : undefined
         }

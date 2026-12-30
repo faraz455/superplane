@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
+import { vi } from "bun:test";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 
@@ -25,6 +26,16 @@ export const DRAFT_WORK_ORDER: FactoriesWorkOrder = {
   state: "STATE_DRAFT",
   lineDispatches: [],
 };
+
+export const idleBoardPage = (): {
+  hasNextPage: boolean;
+  canRetryFromStart?: boolean;
+  isFetchingNextPage: boolean;
+  isFetching?: boolean;
+  isFetchNextPageError: boolean;
+  fetchNextPage: () => void;
+  totalCount?: number | null;
+} => ({ hasNextPage: false, isFetchingNextPage: false, isFetchNextPageError: false, fetchNextPage: vi.fn() });
 
 export function stubElementHeights(measurements: { scrollHeight: number; clientHeight: number }) {
   for (const [name, value] of Object.entries(measurements)) {

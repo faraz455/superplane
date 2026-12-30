@@ -1272,6 +1272,12 @@ function listWorkOrdersFixture(
   if (results.length > 0) {
     filtered = filtered.filter((order) => order.result && results.includes(order.result));
   }
+  const search = url.searchParams.get("search")?.toLowerCase();
+  if (search) {
+    filtered = filtered.filter((order) =>
+      [order.title, order.key].some((text) => text?.toLowerCase().includes(search)),
+    );
+  }
   const lineId = url.searchParams.get("lineId");
   if (lineId) {
     filtered = filtered.filter((order) => {

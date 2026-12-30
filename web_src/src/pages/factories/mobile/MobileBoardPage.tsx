@@ -17,7 +17,7 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 import { useWorkOrderCardActions } from "@/hooks/useWorkOrderCardActions";
 import { FEATURE_FACTORY_PULL_REQUEST_MERGE } from "@/lib/experimentalFeatures";
 import { getOrgUserDisplayFromUser } from "@/lib/orgUserDisplay";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 
 import { backlogAnalysisCreditLabels } from "../lib/backlogAnalysis";
@@ -61,6 +61,7 @@ import { lineBoardColumnLaneProps, normalizeColumnColors } from "../pages/lineBo
 import { intakeSourcesFromFactoryIntakes } from "../pages/lineIntakeModel";
 import { usePRFeedbackWorkOrderAttention } from "../pages/useWorkOrderPRFeedbackRunHref";
 import type { WorkOrderCardContext } from "../workOrders/WorkOrderCard";
+import { BoardMatchNotice } from "../workOrders/WorkOrdersEmptyStates";
 import type { ColumnPaging } from "./MobileBoardColumn";
 import { MobileColumnCarousel } from "./MobileColumnCarousel";
 import { MobileBoardHeader } from "./MobileBoardHeader";
@@ -84,6 +85,7 @@ function boardQueryOptions(
   return {
     ...boardWorkOrderScopeQuery(scope, state.filters.assigneeIds, currentUserId),
     ...(state.filters.taskLabelIds.length ? { labelIds: state.filters.taskLabelIds } : {}),
+    search: state.search,
     done: { lineId, results: boardDoneResultsForStatuses(state.filters.statuses) },
   };
 }
@@ -134,6 +136,7 @@ type MobileBoardModel = {
   showPullRequestMerge: boolean;
   columns: MobileBoardColumn[];
   cardsPending: boolean;
+  matchNotice: ReactNode;
   paging: Record<MobileBoardColumn["paging"], ColumnPaging>;
   sourceOptions: WorkOrderFilterOption[];
   assigneeOptions: WorkOrderFilterOption[];
@@ -178,7 +181,7 @@ function useMobileBoardModel({
   const { has: hasExperimentalFeature } = useExperimentalFeature(organizationId);
   const showPullRequestMerge = hasExperimentalFeature(FEATURE_FACTORY_PULL_REQUEST_MERGE);
 
-  const { workOrders, isPlaceholderData, backlog, open, done } = useFactoryBoardWorkOrders(
+  const { workOrders, isLoading, isPlaceholderData, backlog, open, done, search } = useFactoryBoardWorkOrders(
     organizationId,
     factoryId,
     boardQueryOptions(listState, lineId, currentUserId),
@@ -245,6 +248,14 @@ function useMobileBoardModel({
     showPullRequestMerge,
     columns,
     cardsPending: Boolean(isPlaceholderData),
+    matchNotice:
+      listState.hasActiveFilters && !isLoading && !isPlaceholderData ? (
+        <BoardMatchNotice
+          matches={{ hasMatch: visibleWorkOrders.length > 0, backlog, open, done, search }}
+          onShowAll={listState.resetView}
+          className="px-4 py-2"
+        />
+      ) : null,
     paging: {
       backlog: columnPaging(backlog, Boolean(isPlaceholderData)),
       open: columnPaging(open, Boolean(isPlaceholderData)),
@@ -332,6 +343,7 @@ function MobileLineBoard(props: {
               navigate({ pathname: factoryHomePath(organizationId, routeSegment), search: params.toString() });
             }}
           />
+          {model.matchNotice}
           <MobileColumnCarousel
             key={lineId}
             columns={model.columns}

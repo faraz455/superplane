@@ -1,6 +1,8 @@
 import { Icon } from "@/components/Icon";
 import { PermissionTooltip } from "@/components/PermissionGate";
 import { Button } from "@/components/ui/button";
+import type { FactoryBoardColumnPage, FactoryBoardWorkOrders } from "@/hooks/useFactoryData";
+import { cn } from "@/lib/utils";
 import { AlertCircle, ClipboardList, Loader2 } from "lucide-react";
 
 const CARD_CLASSES =
@@ -104,19 +106,77 @@ export function WorkOrdersFilteredEmptyState({ onClearFilters }: WorkOrdersFilte
   );
 }
 
-export interface BoardLoadMore {
+interface BoardLoadMore {
   isLoading: boolean;
   onLoadMore: () => void;
 }
 
+/** Loads the next page of each page list that has one. Undefined when all tasks are loaded. */
+function boardLoadMore(
+  pages: Pick<FactoryBoardColumnPage, "hasNextPage" | "isFetching" | "fetchNextPage">[],
+): BoardLoadMore | undefined {
+  const withMore = pages.filter((page) => page.hasNextPage);
+  if (withMore.length === 0) {
+    return undefined;
+  }
+  return {
+    isLoading: withMore.some((page) => page.isFetching),
+    onLoadMore: () => withMore.forEach((page) => page.fetchNextPage()),
+  };
+}
+
+type BoardMatches = Pick<FactoryBoardWorkOrders, "backlog" | "open" | "done" | "search"> & { hasMatch: boolean };
+
 /**
  * One line above the board. The columns stay, because their automations are still useful.
- * The search reads only the loaded tasks, so the line must not say "no tasks" while more tasks exist.
+ * The filters read only the loaded tasks, so the line must not say "no tasks" while more tasks exist.
+ * A text search asks the server, so its answer covers all tasks.
  */
-export function BoardNoMatchNotice({ onShowAll, loadMore }: { onShowAll: () => void; loadMore?: BoardLoadMore }) {
+function boardMatchNotice({ hasMatch, backlog, open, done, search }: BoardMatches): {
+  text: string;
+  loadMore?: BoardLoadMore;
+} | null {
+  if (search?.hasNextPage) {
+    return {
+      text: "More tasks match this search.",
+      loadMore: { isLoading: search.isFetchingNextPage, onLoadMore: search.fetchNextPage },
+    };
+  }
+  if (hasMatch) {
+    return null;
+  }
+  if (search?.isSearching) {
+    return { text: "Searching all tasks…" };
+  }
+  if (search?.isComplete) {
+    return { text: "No tasks match. The search covers the titles and keys of all tasks." };
+  }
+  const loadMore = boardLoadMore([backlog, open, done]);
+  return loadMore
+    ? { text: "No match in the loaded tasks. More tasks exist.", loadMore }
+    : { text: "No tasks match the current filter." };
+}
+
+export function BoardMatchNotice({
+  matches,
+  onShowAll,
+  className,
+}: {
+  matches: BoardMatches;
+  onShowAll: () => void;
+  className?: string;
+}) {
+  const notice = boardMatchNotice(matches);
+  if (!notice) {
+    return null;
+  }
+  const { text, loadMore } = notice;
   return (
-    <div className="flex items-center gap-2 text-[12px] text-muted-foreground" data-testid="board-no-match-notice">
-      <span>{loadMore ? "No match in the loaded tasks. More tasks exist." : "No tasks match the current filter."}</span>
+    <div
+      className={cn("flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground", className)}
+      data-testid="board-no-match-notice"
+    >
+      <span role="status">{text}</span>
       {loadMore ? (
         <Button type="button" variant="outline" size="sm" disabled={loadMore.isLoading} onClick={loadMore.onLoadMore}>
           {loadMore.isLoading ? "Loading more tasks" : "Load more tasks"}

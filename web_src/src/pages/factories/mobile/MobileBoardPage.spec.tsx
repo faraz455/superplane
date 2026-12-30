@@ -14,17 +14,13 @@ import {
   REFUND_LINE_HOTFIX_ID,
   REFUND_LINE_PLAN_ID,
 } from "../__fixtures__/factoryPageResponses";
-import { DRAFT_WORK_ORDER, createMobileBoardRenderer, stubElementHeights } from "./mobileBoardPageSpecHarness";
+import {
+  DRAFT_WORK_ORDER,
+  createMobileBoardRenderer,
+  idleBoardPage,
+  stubElementHeights,
+} from "./mobileBoardPageSpecHarness";
 
-const idleBoardPage = (): {
-  hasNextPage: boolean;
-  canRetryFromStart?: boolean;
-  isFetchingNextPage: boolean;
-  isFetching?: boolean;
-  isFetchNextPageError: boolean;
-  fetchNextPage: () => void;
-  totalCount?: number | null;
-} => ({ hasNextPage: false, isFetchingNextPage: false, isFetchNextPageError: false, fetchNextPage: vi.fn() });
 const boardWorkOrders = vi.fn((): FactoriesWorkOrder[] => []);
 vi.mock("@/hooks/useTaskLabels", () => ({ useTaskLabels: () => ({ data: [] }) }));
 vi.mock("@/hooks/useTaskLabelsEnabled", () => ({ useTaskLabelsEnabled: () => true }));
@@ -586,5 +582,15 @@ describe("MobileBoardPage", () => {
     await user.type(searchInput, "refund");
 
     expect(screen.getByTestId("mobile-board-tab-backlog")).toHaveTextContent("Backlog1");
+  });
+
+  it("says when no task matches and shows all tasks again", () => {
+    boardWorkOrders.mockReturnValue([DRAFT_WORK_ORDER]);
+    renderBoard();
+    fireEvent.click(screen.getByTestId("mobile-board-search-toggle"));
+    fireEvent.change(screen.getByTestId("mobile-board-search-input"), { target: { value: "invoice" } });
+    fireEvent.click(within(screen.getByTestId("board-no-match-notice")).getByRole("button"));
+
+    expect(screen.getByRole("button", { name: "Open Fix refund rounding" })).toBeInTheDocument();
   });
 });

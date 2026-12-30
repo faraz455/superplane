@@ -105,6 +105,88 @@ describe("useFactoryBoardWorkOrders", () => {
     expect(queries.some((query) => query.states?.[0] === "STATE_DRAFT")).toBe(true);
     expect(queries.some((query) => query.states?.[0] === "STATE_OPEN")).toBe(true);
   });
+
+  type ListQuery = { search?: string; states?: string[]; beforeId?: string; userId?: string };
+
+  function mockSearchResponse(respond: (query: ListQuery) => Promise<unknown>) {
+    factoriesListWorkOrders.mockImplementation(({ query }: { query: ListQuery }) =>
+      query.search ? respond(query) : Promise.resolve({ data: { orders: [], hasNextPage: false } }),
+    );
+  }
+
+  function searchQueries(): ListQuery[] {
+    return factoriesListWorkOrders.mock.calls
+      .map((call) => call[0].query as ListQuery)
+      .filter((query) => query.search !== undefined);
+  }
+
+  function renderBoardSearch(search: string) {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return renderHook(
+      ({ text }: { text: string }) =>
+        useFactoryBoardWorkOrders("org-1", "factory-1", {
+          userId: "user-1",
+          search: text,
+          done: { lineId: "line-1" },
+        }),
+      { initialProps: { text: search }, wrapper: createWrapper(queryClient) },
+    );
+  }
+
+  it("adds the tasks that the server finds for the search text", async () => {
+    mockSearchResponse(async () => ({
+      data: {
+        orders: [
+          { id: "draft", title: "Refund", state: "STATE_DRAFT" },
+          { id: "here", title: "Refund", state: "STATE_CLOSED", lineDispatches: [{ line: { id: "line-1" } }] },
+          { id: "elsewhere", title: "Refund", state: "STATE_CLOSED", lineDispatches: [{ line: { id: "line-2" } }] },
+        ],
+        hasNextPage: false,
+      },
+    }));
+    const { result, rerender } = renderBoardSearch("");
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.search).toBeUndefined();
+
+    for (const text of ["r", "ref", " Refund "]) rerender({ text });
+
+    expect(result.current.search).toMatchObject({ isSearching: true, isComplete: false });
+    await waitFor(() => expect(result.current.search?.isComplete).toBe(true));
+    expect(result.current.workOrders.map((order) => order.id)).toEqual(["draft", "here"]);
+    expect(searchQueries()).toEqual([
+      expect.objectContaining({
+        search: "refund",
+        userId: "user-1",
+        states: ["STATE_DRAFT", "STATE_OPEN", "STATE_CLOSED"],
+      }),
+    ]);
+
+    rerender({ text: "" });
+    expect(result.current.workOrders).toEqual([]);
+    expect(result.current.search).toBeUndefined();
+  });
+
+  it("loads the next page of matches", async () => {
+    mockSearchResponse(async ({ beforeId }) => ({
+      data: beforeId
+        ? { orders: [{ id: "second", title: "Refund", state: "STATE_OPEN" }], hasNextPage: false }
+        : { orders: [{ id: "first", title: "Refund", state: "STATE_OPEN" }], hasNextPage: true },
+    }));
+    const { result } = renderBoardSearch("refund");
+    await waitFor(() => expect(result.current.search?.hasNextPage).toBe(true));
+    expect(result.current.search?.isComplete).toBe(false);
+
+    act(() => result.current.search?.fetchNextPage());
+
+    await waitFor(() => expect(result.current.search?.isComplete).toBe(true));
+    expect(result.current.workOrders.map((order) => order.id)).toEqual(["first", "second"]);
+  });
+
+  it("does not call a failed search complete", async () => {
+    mockSearchResponse(() => Promise.reject(new Error("offline")));
+    const { result } = renderBoardSearch("refund");
+    await waitFor(() => expect(result.current.search).toMatchObject({ isSearching: false, isComplete: false }));
+  });
 });
 
 describe("useUpdateFactoryLine", () => {

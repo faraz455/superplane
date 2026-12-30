@@ -54,6 +54,7 @@ import {
   BOARD_DONE_PAGE_SIZE,
   BOARD_DONE_RESULTS,
   BOARD_DONE_STATES,
+  BOARD_SEARCH_STATES,
   BOARD_OPEN_PAGE_SIZE,
   BOARD_OPEN_STATES,
   describedOrderBelongsOnPage,
@@ -70,6 +71,7 @@ import {
   type WorkOrdersPageCursor,
   type WorkOrdersPageQuery,
 } from "@/pages/factories/lib/workOrderListPagination";
+import { belongsToLineBoard } from "@/pages/factories/lib/linePhaseRuns";
 import {
   applyWorkOrderToListCaches,
   cachedWorkOrderFromLists,
@@ -285,6 +287,7 @@ function workOrdersPageQueryFromOptions(options?: FactoryWorkOrdersPageOptions):
     results: options?.results,
     lineId: options?.lineId,
     labelIds: options?.labelIds,
+    search: options?.search,
   });
 }
 
@@ -313,6 +316,7 @@ export function useFactoryWorkOrdersPage(
           ...(pageQuery.results.length > 0 ? { results: [...pageQuery.results] } : {}),
           ...(pageQuery.lineId ? { lineId: pageQuery.lineId } : {}),
           ...(pageQuery.labelIds ? { labelIds: [...pageQuery.labelIds] } : {}),
+          ...(pageQuery.search ? { search: pageQuery.search } : {}),
           ...(pageParam ? { beforeId: pageParam.beforeId } : {}),
         },
       }),
@@ -359,6 +363,7 @@ export function useFactoryWorkOrdersPage(
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     isPlaceholderData: query.isPlaceholderData,
+    isError: query.isError,
     ...workOrderBoardPaging(query),
   };
 }
@@ -385,6 +390,16 @@ export type FactoryBoardColumnPage = {
   totalCount?: number | null;
 };
 
+/** Tasks that the server found for the search text. The columns can have fewer tasks loaded. */
+export type FactoryBoardSearch = {
+  isSearching: boolean;
+  /** Every task with the text in its title or key is on the board. */
+  isComplete: boolean;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  fetchNextPage: () => void;
+};
+
 export type FactoryBoardWorkOrders = {
   workOrders: FactoriesWorkOrderSummary[];
   isLoading: boolean;
@@ -392,6 +407,7 @@ export type FactoryBoardWorkOrders = {
   backlog: FactoryBoardColumnPage;
   open: FactoryBoardColumnPage;
   done: FactoryBoardColumnPage;
+  search?: FactoryBoardSearch;
 };
 
 function boardColumnPage(page: ReturnType<typeof useFactoryWorkOrdersPage>): FactoryBoardColumnPage {
@@ -428,6 +444,48 @@ function sharedBoardPageOptions(options?: FactoryBoardWorkOrdersOptions): Factor
   };
 }
 
+const BOARD_SEARCH_DEBOUNCE_MS = 300;
+
+function useDebouncedBoardSearch(search: string): string {
+  const [debounced, setDebounced] = useState(search);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebounced(search), BOARD_SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timeout);
+  }, [search]);
+  return debounced;
+}
+
+/** Searches all tasks of the workspace, also the tasks that no column loaded yet. */
+function useFactoryBoardSearch(
+  organizationId: string,
+  factoryId: string,
+  options?: FactoryBoardWorkOrdersOptions,
+): { orders: FactoriesWorkOrderSummary[]; search?: FactoryBoardSearch } {
+  const text = options?.search?.trim() ?? "";
+  const debounced = useDebouncedBoardSearch(text);
+  const page = useFactoryWorkOrdersPage(organizationId, factoryId, BOARD_SEARCH_STATES, WORK_ORDER_LIST_PAGE_SIZE, {
+    ...sharedBoardPageOptions(options),
+    search: debounced,
+    enabled: Boolean(text && debounced),
+  });
+  if (!text) {
+    return { orders: [] };
+  }
+  const isSearching = text !== debounced || page.isLoading || page.isPlaceholderData;
+  const lineId = options?.done?.lineId;
+  return {
+    // Done shows the tasks of one line. A closed task of another line has no column here.
+    orders: page.orders.filter((order) => order.state !== "STATE_CLOSED" || belongsToLineBoard(order, lineId)),
+    search: {
+      isSearching,
+      isComplete: !isSearching && !page.isError && !page.hasNextPage,
+      hasNextPage: !isSearching && page.hasNextPage,
+      isFetchingNextPage: page.isFetchingNextPage,
+      fetchNextPage: () => void page.fetchNextPage(),
+    },
+  };
+}
+
 export function useFactoryBoardWorkOrders(
   organizationId: string,
   factoryId: string,
@@ -449,9 +507,14 @@ export function useFactoryBoardWorkOrders(
     results: doneResults && doneResults.length > 0 ? doneResults : BOARD_DONE_RESULTS,
     enabled: options?.done?.enabled,
   });
+  const found = useFactoryBoardSearch(organizationId, factoryId, options);
 
   return {
-    workOrders: mergeFactoryBoardWorkOrders(backlog.orders, open.orders, closed.orders),
+    workOrders: uniqueWorkOrdersById([
+      ...mergeFactoryBoardWorkOrders(backlog.orders, open.orders, closed.orders),
+      ...found.orders,
+    ]),
+    search: found.search,
     isLoading: backlog.isLoading || open.isLoading || closed.isLoading,
     isPlaceholderData: backlog.isPlaceholderData || open.isPlaceholderData || closed.isPlaceholderData,
     backlog: boardColumnPage(backlog),

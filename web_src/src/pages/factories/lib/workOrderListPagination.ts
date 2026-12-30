@@ -13,6 +13,11 @@ export const BOARD_BACKLOG_PAGE_SIZE = 20;
 export const BOARD_OPEN_PAGE_SIZE = 50;
 export const BOARD_DONE_PAGE_SIZE = 20;
 export const WORK_ORDER_LIST_PAGE_SIZE = 100;
+export const BOARD_SEARCH_STATES = [
+  "STATE_DRAFT",
+  "STATE_OPEN",
+  "STATE_CLOSED",
+] as const satisfies readonly FactoriesWorkOrderState[];
 
 export const BOARD_BACKLOG_STATES = ["STATE_DRAFT"] as const satisfies readonly FactoriesWorkOrderState[];
 export const BOARD_OPEN_STATES = ["STATE_OPEN"] as const satisfies readonly FactoriesWorkOrderState[];
@@ -130,6 +135,8 @@ export type WorkOrdersPageQuery = {
   results: readonly FactoriesWorkOrderResult[];
   lineId?: string;
   labelIds?: readonly string[];
+  /** Text in the task title or the task key. */
+  search?: string;
 };
 
 export function normalizeWorkOrdersPageQuery(query?: Partial<WorkOrdersPageQuery>): WorkOrdersPageQuery {
@@ -139,6 +146,7 @@ export function normalizeWorkOrdersPageQuery(query?: Partial<WorkOrdersPageQuery
     results: [...(query?.results ?? [])].sort(),
     lineId: query?.lineId,
     ...(query?.labelIds?.length ? { labelIds: [...new Set(query.labelIds)].sort() } : {}),
+    ...(query?.search?.trim() ? { search: query.search.trim().toLowerCase() } : {}),
   };
 }
 
@@ -157,6 +165,7 @@ export function factoryWorkOrdersPageKey(
     normalized.results.join(","),
     normalized.lineId ?? "",
     normalized.labelIds?.join(",") ?? "",
+    normalized.search ?? "",
   ] as const;
 }
 
@@ -165,6 +174,7 @@ export function workOrdersPageQueryFromKey(queryKey: readonly unknown[]): WorkOr
   const resultsJoined = queryKey[7];
   const lineId = queryKey[8];
   const labelIds = queryKey[9];
+  const search = queryKey[10];
   return normalizeWorkOrdersPageQuery({
     userId: typeof userId === "string" && userId.length > 0 ? userId : undefined,
     unassigned: queryKey[6] === "unassigned",
@@ -174,6 +184,7 @@ export function workOrdersPageQueryFromKey(queryKey: readonly unknown[]): WorkOr
         : [],
     lineId: typeof lineId === "string" && lineId.length > 0 ? lineId : undefined,
     labelIds: typeof labelIds === "string" && labelIds ? labelIds.split(",") : undefined,
+    search: typeof search === "string" ? search : undefined,
   });
 }
 
@@ -212,10 +223,18 @@ export function workOrderMatchesTaskLabels(
   return order.labels?.some(({ id }) => id && labelIds.includes(id)) ?? false;
 }
 
+/** The same match as the server search. */
+function workOrderMatchesSearch(order: Pick<FactoriesWorkOrderSummary, "title" | "key">, search: string): boolean {
+  return [order.title, order.key].some((text) => text?.toLowerCase().includes(search));
+}
+
 export function workOrderMatchesPageQuery(
-  order: Pick<FactoriesWorkOrderSummary, "assignees" | "createdBy" | "lineDispatches" | "labels">,
+  order: Pick<FactoriesWorkOrderSummary, "assignees" | "createdBy" | "lineDispatches" | "labels" | "title" | "key">,
   query: WorkOrdersPageQuery,
 ): boolean {
+  if (query.search && !workOrderMatchesSearch(order, query.search)) {
+    return false;
+  }
   if (query.labelIds?.length && !workOrderMatchesTaskLabels(order, query.labelIds)) {
     return false;
   }

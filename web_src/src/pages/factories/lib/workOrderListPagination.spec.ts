@@ -142,6 +142,16 @@ describe("workOrderListPagination", () => {
     });
   });
 
+  it("stores the search text on the page key and matches it in the title or the task key", () => {
+    const query = workOrdersPageQueryFromKey(
+      factoryWorkOrdersPageKey("org-1", "factory-1", ["STATE_OPEN"], { search: " SP-4 " }),
+    );
+    expect(query.search).toBe("sp-4");
+    expect(workOrderMatchesPageQuery({ title: "Refund", key: "SP-42" }, query)).toBe(true);
+    expect(workOrderMatchesPageQuery({ title: "Follow up on sp-4", key: "SP-9" }, query)).toBe(true);
+    expect(workOrderMatchesPageQuery({ title: "Refund", key: "SP-9" }, query)).toBe(false);
+  });
+
   it("matches a user on assignee or creator", () => {
     expect(workOrderMatchesUser({ assignees: [{ id: "me" }] }, "me")).toBe(true);
     expect(workOrderMatchesUser({ createdBy: { user: { id: "me" } }, assignees: [] }, "me")).toBe(true);
