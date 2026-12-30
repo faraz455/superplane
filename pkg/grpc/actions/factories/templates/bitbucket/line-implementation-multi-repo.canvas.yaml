@@ -52,7 +52,7 @@ spec:
           - name: DRAFT_PULL_REQUESTS
             value: "false"
             valueSource: literal
-        executionTimeoutSeconds: 3600
+        executionTimeoutSeconds: 5400
         recoveryAttempts: 2
         machineType: e1-large-amd64
         model: claude-opus-5-5

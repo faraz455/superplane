@@ -1196,7 +1196,7 @@ func TestResetUsesTemplateDefaultsForMissingSettings(t *testing.T) {
 	version := resetTestLiveVersion(t, canvas)
 	agent := findIntakeNode(version.Nodes, implementationAgentNodeID)
 	require.NotNil(t, agent)
-	assert.EqualValues(t, 3600, agent.Configuration["executionTimeoutSeconds"])
+	assert.EqualValues(t, 5400, agent.Configuration["executionTimeoutSeconds"])
 	require.NotNil(t, agent.Concurrency)
 	assert.Equal(t, 5, agent.Concurrency.EffectiveMax())
 	assert.False(t, resetTestDraftPullRequests(t, version.Nodes))

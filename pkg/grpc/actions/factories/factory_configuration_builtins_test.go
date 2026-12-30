@@ -370,7 +370,7 @@ func TestFactoryConfigurationOmitsDefaultsAndRestoresOmittedOverrides(t *testing
 	agent := findIntakeNode(resetTestLiveVersion(t, f.canvas).Nodes, implementationAgentNodeID)
 	require.Empty(t, agent.Configuration["additionalInstructions"])
 	require.Empty(t, agent.Configuration["thinkingLevel"])
-	require.EqualValues(t, 3600, agent.Configuration["executionTimeoutSeconds"])
+	require.EqualValues(t, 5400, agent.Configuration["executionTimeoutSeconds"])
 	bundle = f.export(t)
 	require.NotContains(t, bundle.Files[0].Content, "with:")
 	plan := f.plan(t, bundle)
