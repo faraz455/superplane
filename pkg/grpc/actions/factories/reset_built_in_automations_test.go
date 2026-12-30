@@ -122,7 +122,13 @@ func TestResetOneBuiltInAutomationAcrossOrganizations(t *testing.T) {
 	stampFactoryCanvases(t, secondFactory)
 	stampCloneCommand(t, implementation)
 
-	result, err := resetBuiltInAutomationForOrganizations(ctx, []models.Organization{*r.Organization, *other}, intakeTemplateID(models.FactoryIntakeSourceGitHubIssues), deps)
+	intakeID := intakeTemplateID(models.FactoryIntakeSourceGitHubIssues)
+	changed, err := CountChangedBuiltInAutomations(ctx, deps)
+	require.NoError(t, err)
+	assert.Equal(t, 2, changed[intakeID])
+	assert.Equal(t, 1, changed["line-implementation"])
+
+	result, err := resetBuiltInAutomationForOrganizations(ctx, []models.Organization{*r.Organization, *other}, intakeID, deps)
 	require.NoError(t, err)
 	assert.Equal(t, 2, result.Reset)
 	assert.Equal(t, 2, result.Organizations)
@@ -133,6 +139,11 @@ func TestResetOneBuiltInAutomationAcrossOrganizations(t *testing.T) {
 	assert.Contains(t, liveCanvasJSON(t, implementation), "git clone")
 	assertOtherFactoryCanvasesKeepClone(t, firstFactory, firstIntakeID)
 	assertKeptFactoryCanvasesKeepClone(t, secondFactory, secondIntakeID)
+
+	changed, err = CountChangedBuiltInAutomations(ctx, deps)
+	require.NoError(t, err)
+	assert.Zero(t, changed[intakeID], "a reset leaves no difference")
+	assert.Equal(t, 1, changed["line-implementation"])
 }
 
 func TestResetOneBuiltInAutomationContinuesAfterOrganizationFailure(t *testing.T) {

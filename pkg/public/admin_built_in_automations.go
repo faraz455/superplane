@@ -55,6 +55,10 @@ type builtInAutomationListItem struct {
 	Name        string     `json:"name"`
 	LastResetAt *time.Time `json:"last_reset_at,omitempty"`
 	LastResetBy string     `json:"last_reset_by,omitempty"`
+
+	// Changed is how many installed automations a reset would change. It is
+	// present only when the request asks for it, because it takes longer.
+	Changed *int `json:"changed,omitempty"`
 }
 
 type builtInAutomationResetResponse struct {
@@ -69,6 +73,19 @@ func (s *Server) adminListBuiltInAutomations(w http.ResponseWriter, r *http.Requ
 		log.Errorf("admin: failed to list built-in automations: %v", err)
 		http.Error(w, "Could not load built-in automations.", http.StatusInternalServerError)
 		return
+	}
+
+	if r.URL.Query().Get("changes") == "true" {
+		changed, err := factoryactions.CountChangedBuiltInAutomations(r.Context(), s.builtInAutomationDependencies())
+		if err != nil {
+			log.Errorf("admin: failed to compare built-in automations: %v", err)
+			http.Error(w, "Could not compare built-in automations.", http.StatusInternalServerError)
+			return
+		}
+		for i := range automations {
+			count := changed[automations[i].ID]
+			automations[i].Changed = &count
+		}
 	}
 
 	respondJSON(w, map[string]any{

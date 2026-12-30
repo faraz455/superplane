@@ -191,6 +191,62 @@ func resetOrganizationBuiltInAutomationsInTransaction(
 	return result, nil
 }
 
+// currentBuiltInAutomation is what a reset saves for one automation.
+type currentBuiltInAutomation struct {
+	templateID string
+	live       *models.CanvasVersion
+	nodes      []models.Node
+	edges      []models.Edge
+}
+
+// buildCurrentBuiltInAutomation builds an automation from its current template
+// and its saved settings. It saves nothing. It returns nil for a custom
+// automation, and for an automation with another template than templateID.
+func buildCurrentBuiltInAutomation(
+	tx *gorm.DB,
+	factory *models.Factory,
+	canvas *models.Canvas,
+	templateID string,
+	deps IntakeDependencies,
+) (*currentBuiltInAutomation, error) {
+	version, err := models.FindLiveCanvasVersionByCanvasInTransaction(tx, canvas)
+	if err != nil {
+		return nil, err
+	}
+	if templateID != "" {
+		liveTemplateID, ok, classifyErr := liveBuiltInAutomationTemplateID(tx, factory, canvas, version)
+		if classifyErr != nil {
+			return nil, classifyErr
+		}
+		if !ok || liveTemplateID != templateID {
+			return nil, nil
+		}
+	}
+	materialized, err := materializeLiveAutomationDefaults(tx, factory, canvas, version, factoryAutomationSettingsFromVersion(version))
+	if notBuiltInAutomation(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if templateID != "" && materialized.templateID != templateID {
+		return nil, nil
+	}
+
+	doc, err := yaml.CanvasFromYAML([]byte(materialized.canvasYAML))
+	if err != nil {
+		return nil, err
+	}
+	if err := validateBuiltInResetSettings(doc, deps.automationRegistry()); err != nil {
+		return nil, err
+	}
+	nodes, edges, err := doc.Parse(deps.automationRegistry(), canvas.OrganizationID.String())
+	if err != nil {
+		return nil, err
+	}
+	return &currentBuiltInAutomation{templateID: materialized.templateID, live: version, nodes: nodes, edges: edges}, nil
+}
+
 func resetBuiltInAutomation(
 	ctx context.Context,
 	tx *gorm.DB,
@@ -199,39 +255,8 @@ func resetBuiltInAutomation(
 	templateID string,
 	deps IntakeDependencies,
 ) (bool, error) {
-	version, err := models.FindLiveCanvasVersionByCanvasInTransaction(tx, canvas)
-	if err != nil {
-		return false, err
-	}
-	if templateID != "" {
-		liveTemplateID, ok, classifyErr := liveBuiltInAutomationTemplateID(tx, factory, canvas, version)
-		if classifyErr != nil {
-			return false, classifyErr
-		}
-		if !ok || liveTemplateID != templateID {
-			return false, nil
-		}
-	}
-	materialized, err := materializeLiveAutomationDefaults(tx, factory, canvas, version, factoryAutomationSettingsFromVersion(version))
-	if notBuiltInAutomation(err) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	if templateID != "" && materialized.templateID != templateID {
-		return false, nil
-	}
-
-	doc, err := yaml.CanvasFromYAML([]byte(materialized.canvasYAML))
-	if err != nil {
-		return false, err
-	}
-	if err := validateBuiltInResetSettings(doc, deps.automationRegistry()); err != nil {
-		return false, err
-	}
-	nodes, edges, err := doc.Parse(deps.automationRegistry(), canvas.OrganizationID.String())
-	if err != nil {
+	current, err := buildCurrentBuiltInAutomation(tx, factory, canvas, templateID, deps)
+	if err != nil || current == nil {
 		return false, err
 	}
 	err = canvases.PublishGeneratedCanvasNodesWithOwner(
@@ -240,8 +265,8 @@ func resetBuiltInAutomation(
 		canvas,
 		nil,
 		builtInAutomationResetMessage,
-		nodes,
-		edges,
+		current.nodes,
+		current.edges,
 		changesets.CanvasPublisherOptions{
 			Registry:       deps.automationRegistry(),
 			OrgID:          canvas.OrganizationID,
@@ -253,7 +278,7 @@ func resetBuiltInAutomation(
 	if err != nil {
 		return false, err
 	}
-	if materialized.templateID == intakeTemplateID(models.FactoryIntakeSourceSlackMentions) {
+	if current.templateID == intakeTemplateID(models.FactoryIntakeSourceSlackMentions) {
 		if err := validateSlackIntakeSetup(tx, canvas.ID); err != nil {
 			return false, err
 		}

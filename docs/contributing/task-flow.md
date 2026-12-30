@@ -103,5 +103,6 @@ when you add a step.
 | Runner containers | `pkg/fleets`, `config/fleet-manager.local.yaml` |
 
 A changed template does not change an existing workspace. An administrator
-resets the built-in automation in the admin area. Settings that a user changed
-stay.
+resets the built-in automation in the admin area. The same page shows how many
+installed automations differ from the current template. Settings that a user
+changed stay.

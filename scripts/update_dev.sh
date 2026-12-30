@@ -133,6 +133,7 @@ main() {
   step="the start of the server"
   make dev.server
   echo "SuperPlane is up to date with ${target}."
+  echo "The update did not change installed automations. The installation settings in the admin area show which ones differ from the new templates."
 }
 
 # Git replaces this file during the merge. Bash must read all of it first.

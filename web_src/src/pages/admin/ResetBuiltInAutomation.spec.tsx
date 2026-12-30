@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 
@@ -9,6 +9,7 @@ type CatalogAutomation = {
   name: string;
   last_reset_at?: string;
   last_reset_by?: string;
+  changed?: number;
 };
 
 const automations: CatalogAutomation[] = [
@@ -60,6 +61,37 @@ describe("Reset one built-in automation", () => {
     const resetCall = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
     expect(String(resetCall?.[0])).toBe("/admin/api/built-in-automations/reset");
     expect(resetCall?.[1]?.body).toBe(JSON.stringify({ id: "intake:github-issues" }));
+  });
+
+  it("shows which automations differ from the current template until their reset", async () => {
+    let changed = 1;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          changed = 0;
+          return new Response(JSON.stringify({ reset: 1, organizations: 1, failed: [] }), { status: 200 });
+        }
+        if (String(input).endsWith("?changes=true")) {
+          return catalogResponse([
+            { ...automations[0], changed },
+            { ...automations[1], changed: 0 },
+          ]);
+        }
+        return catalogResponse();
+      }),
+    );
+    const user = userEvent.setup();
+    render(<ResetBuiltInAutomation />);
+
+    const note = "1 installed automation differs from the current template";
+    expect(await screen.findByText(note)).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /GitHub issues/ })).getByText(note)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reset GitHub issues" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reset GitHub issues" });
+    await user.click(within(dialog).getByRole("button", { name: "Reset GitHub issues" }));
+    await waitFor(() => expect(screen.queryByText(note)).not.toBeInTheDocument());
   });
 
   it("shows organizations that were not changed", async () => {

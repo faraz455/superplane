@@ -9,6 +9,7 @@ type BuiltInAutomation = {
   name: string;
   last_reset_at?: string;
   last_reset_by?: string;
+  changed?: number;
 };
 
 type ResetFailure = {
@@ -96,6 +97,20 @@ export function ResetBuiltInAutomation() {
     void loadAutomations();
   }, [loadAutomations]);
 
+  // The comparison takes longer than the list, so the list does not wait.
+  const loadChanges = useCallback(async () => {
+    const changes = await fetchAutomationChanges();
+    if (changes) {
+      setAutomations((current) => current.map((item) => ({ ...item, changed: changes.get(item.id) })));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!loading && !loadError) {
+      void loadChanges();
+    }
+  }, [loading, loadError, loadChanges]);
+
   const reset = async () => {
     if (!selected) {
       return;
@@ -112,6 +127,7 @@ export function ResetBuiltInAutomation() {
       setMessage(resetResultMessage(automation.name, data.reset ?? 0, data.organizations ?? 0, failed.length));
       setFailures(failed);
       recordReset(setAutomations, automation.id, data);
+      void loadChanges();
     } catch (cause) {
       setError(cause instanceof ResetRequestError ? cause.message : RESET_ERROR);
     } finally {
@@ -167,7 +183,8 @@ function ResetAutomationHeading() {
         Reset one automation
       </h2>
       <Text className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-        Replace one built-in automation in every organization and workspace. User settings stay unchanged.
+        Replace one built-in automation in every organization and workspace. User settings stay unchanged. Do this after
+        an update of SuperPlane, because an update does not change installed automations.
       </Text>
     </div>
   );
@@ -269,7 +286,14 @@ function AutomationCatalogRow({
 }) {
   return (
     <tr className="border-b border-slate-50 last:border-0 dark:border-gray-800/70">
-      <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-gray-100">{automation.name}</td>
+      <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-gray-100">
+        {automation.name}
+        {automation.changed ? (
+          <span className="block text-xs font-normal text-amber-700 dark:text-amber-400">
+            {changedText(automation.changed)}
+          </span>
+        ) : null}
+      </td>
       <td className="px-4 py-2.5 text-gray-500 dark:text-gray-400">{automation.last_reset_by || NEVER_RESET}</td>
       <td className="px-4 py-2.5 whitespace-nowrap text-gray-500 dark:text-gray-400">
         {formatDateTime(automation.last_reset_at)}
@@ -355,6 +379,20 @@ function ResetConfirmDialog({
 
 class ResetRequestError extends Error {}
 
+/** Returns null when the comparison is not available. The page works without it. */
+async function fetchAutomationChanges(): Promise<Map<string, number> | null> {
+  try {
+    const response = await fetch("/admin/api/built-in-automations?changes=true", { credentials: "include" });
+    if (!response.ok) {
+      return null;
+    }
+    const body = (await response.json()) as { automations?: BuiltInAutomation[] };
+    return new Map((body.automations ?? []).map((item) => [item.id, item.changed ?? 0]));
+  } catch {
+    return null;
+  }
+}
+
 async function requestAutomationReset(id: string): Promise<ResetResult> {
   const response = await fetch("/admin/api/built-in-automations/reset", {
     method: "POST",
@@ -394,6 +432,11 @@ function resetResultMessage(name: string, reset: number, organizations: number, 
   }
   const failureText = failed === 1 ? "1 organization was not changed." : `${failed} organizations were not changed.`;
   return `${resetText} ${failureText}`;
+}
+
+function changedText(changed: number): string {
+  const verb = changed === 1 ? "differs" : "differ";
+  return `${countText(changed, "installed automation", "installed automations")} ${verb} from the current template`;
 }
 
 function countText(count: number, singular: string, plural: string): string {

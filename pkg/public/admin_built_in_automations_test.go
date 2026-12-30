@@ -116,6 +116,12 @@ func TestAdminBuiltInAutomationCatalog(t *testing.T) {
 		assert.Equal(t, "Pull request checks", names["pr-feedback:checks"])
 	})
 
+	t.Run("admin compares the installed automations with the templates", func(t *testing.T) {
+		response := execRequest(server, requestParams{method: "GET", path: "/admin/api/built-in-automations?changes=true", authCookie: token})
+		require.Equal(t, http.StatusOK, response.Code)
+		assert.Contains(t, response.Body.String(), `"changed":0`)
+	})
+
 	t.Run("admin must choose a built-in automation", func(t *testing.T) {
 		response := execRequest(server, requestParams{
 			method:     "POST",
