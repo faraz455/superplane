@@ -3,9 +3,11 @@ import { safeExternalUrl } from "@/lib/safeExternalUrl";
 import { cn } from "@/lib/utils";
 import { MarkdownContent } from "@/pages/app/Markdown";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
+import { InlineMarkdown } from "@/pages/app/InlineMarkdown";
 import { ChevronRight } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { plainMarkdownText } from "../../../lib/plainMarkdownText";
 import { splitRunPhaseRunHref } from "../splitRunPopupModel";
 import type { SplitRunPhase, SplitRunPhaseStatus } from "../splitRunMocks";
 import { useSplitRunLiveCanvas } from "../useSplitRunLiveCanvas";
@@ -326,7 +328,9 @@ function WatchedPullRequestCheckList({ checks }: { checks: WatchedPullRequestChe
           <div className="min-w-0 flex-1">
             <CheckName check={check} />
             {check.summary ? (
-              <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">{check.summary}</p>
+              <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">
+                <InlineMarkdown content={check.summary} />
+              </p>
             ) : null}
           </div>
           <span
@@ -445,9 +449,9 @@ function RunDescription({ description }: { description?: string }) {
   );
 }
 
-/** Markdown links reduced to their text, for aria labels. */
+/** The run name for aria labels. */
 function plainRunTitle(name: string): string {
-  return name.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim() || "run";
+  return plainMarkdownText(name) || "run";
 }
 
 function runHrefFor(

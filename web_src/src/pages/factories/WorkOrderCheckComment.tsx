@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/components/Link/link";
 import { cn } from "@/lib/utils";
+import { InlineMarkdown } from "@/pages/app/InlineMarkdown";
 import { ChevronDown, ExternalLink } from "lucide-react";
 
 import { formatCheckScore, workOrderCheckStatus, type WorkOrderCheckPresentation } from "./lib/workOrderChecks";
@@ -48,7 +49,9 @@ export function WorkOrderCheckComment({
             <span className="text-[13px] text-muted-foreground">{check.name}</span>
           </div>
           {check.summary ? (
-            <p className="mt-1 break-words text-[13px] leading-5 text-foreground">{check.summary}</p>
+            <p className="mt-1 break-words text-[13px] leading-5 text-foreground">
+              <InlineMarkdown content={check.summary} links={false} />
+            </p>
           ) : null}
         </div>
         <ChevronDown

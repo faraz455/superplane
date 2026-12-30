@@ -7,6 +7,7 @@ import { Frame, FramePanel } from "@/components/reui/frame";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { InlineMarkdown } from "@/pages/app/InlineMarkdown";
 
 import { ConfidenceAnalyzingIndicator } from "../../workOrders/ConfidenceMeter";
 import { ReadinessDot } from "../../workOrders/ReadinessMark";
@@ -202,7 +203,11 @@ function ReviewMetricRow({ metric }: { metric: WorkOrderCheckPresentation }) {
       <CheckLevelIcon level={metric.level} label={status.label} />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-foreground">{metric.name}</p>
-        {metric.summary ? <p className="mt-0.5 text-sm text-foreground/75">{metric.summary}</p> : null}
+        {metric.summary ? (
+          <p className="mt-0.5 text-sm text-foreground/75">
+            <InlineMarkdown content={metric.summary} />
+          </p>
+        ) : null}
       </div>
     </div>
   );

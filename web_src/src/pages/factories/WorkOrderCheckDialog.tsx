@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { MarkdownContent } from "@/pages/app/Markdown";
+import { InlineMarkdown } from "@/pages/app/InlineMarkdown";
 
 import {
   booleanCheckVerdict,
@@ -80,7 +81,11 @@ export function WorkOrderCheckWriteup({ check }: { check: WorkOrderCheckPresenta
   return (
     <>
       <CheckTrendLine check={check} />
-      {check.summary ? <p className="mt-3 text-sm text-foreground">{check.summary}</p> : null}
+      {check.summary ? (
+        <p className="mt-3 text-sm text-foreground">
+          <InlineMarkdown content={check.summary} />
+        </p>
+      ) : null}
       <WorkOrderCheckAnalysis check={check} />
     </>
   );

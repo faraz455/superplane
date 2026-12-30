@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { type ReactNode } from "react";
 
 import type { FactoriesFactoryPullRequest, FactoriesWorkOrderArtifact } from "@/api-client";
+import { InlineMarkdown } from "@/pages/app/InlineMarkdown";
 
 import { checksForRepository } from "../../../lib/mergeConfidenceScore";
 import { workOrderCardPullRequestShowsMergeable } from "../../../lib/workOrderCardPullRequest";
@@ -271,7 +272,11 @@ function ConsoleLiveNote({
     >
       <Alert className={FLAT_ALERT_CLASSNAME}>
         <AlertTitle>{headline}</AlertTitle>
-        <AlertDescription>{text}</AlertDescription>
+        <AlertDescription>
+          <p>
+            <InlineMarkdown content={text} />
+          </p>
+        </AlertDescription>
         {onStop && !actionBusy ? (
           <AlertAction>
             <Button type="button" variant="outline" size="sm" onClick={onStop} data-testid="redesign-console-stop-run">

@@ -19,12 +19,13 @@ import { ButtonGroup, ButtonGroupSeparator } from "@/components/ui/button-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { MarkdownContent } from "@/pages/app/Markdown";
-import { WorkOrderPersonMention } from "@/pages/app/markdownMentions";
+import { InlineMarkdown } from "@/pages/app/InlineMarkdown";
 
 import type { StartEmphasis } from "../../lib/draftReadiness";
 import { AutomationPlay } from "../stageRuns/StageRunSymbols";
 import type { SplitRunDecisionTone, SplitRunFooterAction, SplitRunFooterNote } from "./splitRunFooter";
 import { attentionToneClassName, noteActionClassName, noteActionDisabled } from "./splitRunNoteActionStyle";
+import { StoppedHeadline } from "./StoppedHeadline";
 import { WaitingPullRequestReview } from "./SplitRunPullRequestReviewNote";
 
 const TONE = {
@@ -75,18 +76,6 @@ const TONE = {
  * no source time. A waiting note that links to a pull request renders as
  * the pull-request review strip instead.
  */
-function StoppedHeadline({ note }: { note: SplitRunFooterNote }) {
-  if (!note.actor) {
-    return note.headline;
-  }
-  return (
-    <span className="inline-flex flex-wrap items-center gap-x-1">
-      <WorkOrderPersonMention person={note.actor} />
-      <span>{note.headline}</span>
-    </span>
-  );
-}
-
 export function SplitRunAttentionNote({
   note,
   tone = "waiting",
@@ -312,7 +301,11 @@ function CompactAttentionNote({
         <h3 className="text-[13px] font-medium leading-5 text-foreground">
           <StoppedHeadline note={note} />
         </h3>
-        {note.text ? <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">{note.text}</p> : null}
+        {note.text ? (
+          <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">
+            <InlineMarkdown content={note.text} />
+          </p>
+        ) : null}
         {detail}
       </div>
       <NoteActionRow

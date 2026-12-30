@@ -57,6 +57,14 @@ describe("ConsoleCheckRows", () => {
     expect(screen.queryByText("Blast radius")).not.toBeInTheDocument();
   });
 
+  it("shows inline markdown in a summary as formatted text", () => {
+    render(<ConsoleCheckRows checks={[{ ...checks[2], summary: "**Two** calls skip `authorize()`." }]} defaultOpen />);
+
+    const row = screen.getByTestId("split-run-check-security");
+    expect(row).toHaveTextContent("Two calls skip authorize().");
+    expect(row.querySelector("code")).toHaveTextContent("authorize()");
+  });
+
   it("does not describe a neutral check as passed", () => {
     render(<ConsoleCheckRows checks={[{ ...checks[0], level: "neutral" }]} defaultOpen />);
     expect(screen.getByRole("img", { name: "Not assessed" })).toBeInTheDocument();

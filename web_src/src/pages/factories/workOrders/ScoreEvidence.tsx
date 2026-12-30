@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/ui/hoverCard";
+import { InlineMarkdown } from "@/pages/app/InlineMarkdown";
 
 import {
   CLARITY_CHECK_NAME,
@@ -353,7 +354,7 @@ function ScoreEvidenceCard({
       >
         <p className="text-[12px] text-muted-foreground">{name}</p>
         <p className="mt-1 text-[13px] leading-5 text-foreground" data-testid={testId ? `${testId}-copy` : undefined}>
-          {body}
+          <InlineMarkdown content={body} />
         </p>
       </HoverCardContent>
     </HoverCard>

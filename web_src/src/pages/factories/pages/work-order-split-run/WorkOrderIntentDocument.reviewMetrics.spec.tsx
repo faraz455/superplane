@@ -160,7 +160,7 @@ describe("WorkOrderIntentDocument review metrics", () => {
         reviewMetrics={[
           reviewMetric("clarity", 3, "The gap is specific and verifiable."),
           reviewMetric("complexity", 3, "The change stays in one layer."),
-          reviewMetric("verifiability", 3, "Existing tests cover the change."),
+          reviewMetric("verifiability", 3, "Existing `ledger` tests cover the **whole** change."),
         ]}
         analysis={analysisChat({ view: WAITING_WITH_PLAN })}
       />,
@@ -184,6 +184,7 @@ describe("WorkOrderIntentDocument review metrics", () => {
     expect(metrics).toHaveTextContent("Clarity");
     expect(metrics).toHaveTextContent("Complexity");
     expect(metrics).toHaveTextContent("Verifiability");
+    expect(metrics).toHaveTextContent("Existing ledger tests cover the whole change.");
     expect(metrics).not.toHaveTextContent("Easy");
     expect(within(metrics).getByRole("img", { name: "Easy" })).toBeInTheDocument();
     expect(screen.queryByTestId("split-run-intent-composer-confidence-copy")).not.toBeInTheDocument();

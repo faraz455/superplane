@@ -13,6 +13,7 @@ import { formatUsdCents, parseWorkOrderMetric } from "../../../lib/workOrderUsag
 import { formatCheckScore, workOrderCheckStatus, type WorkOrderCheckPresentation } from "../../../lib/workOrderChecks";
 import { WorkOrderCheckAnalysis } from "../../../WorkOrderCheckDialog";
 import { formatCompactTokenValue } from "@/lib/formatTokenCount";
+import { InlineMarkdown } from "@/pages/app/InlineMarkdown";
 import { displayRunnerModel, joinRunnerModels } from "../draftStartModel";
 import { useLivePhaseSpend } from "../liveHeaderSpendContext";
 import { PhaseAgentUsageProvider } from "../phaseAgentUsageContext";
@@ -481,7 +482,11 @@ function CheckSection({ check, defaultOpen }: { check: WorkOrderCheckPresentatio
       ) : (
         <div className="flex items-center gap-2">{header}</div>
       )}
-      {check.summary ? <p className="mt-1.5 text-[12px] leading-5 text-muted-foreground">{check.summary}</p> : null}
+      {check.summary ? (
+        <p className="mt-1.5 text-[12px] leading-5 text-muted-foreground">
+          <InlineMarkdown content={check.summary} />
+        </p>
+      ) : null}
       {expandable ? (
         <CollapsibleContent>
           <WorkOrderCheckAnalysis check={check} />

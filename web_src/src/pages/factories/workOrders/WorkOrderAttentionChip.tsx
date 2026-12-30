@@ -1,6 +1,7 @@
 import { MarkdownContent } from "@/pages/app/Markdown";
 import { cn } from "@/lib/utils";
 
+import { plainMarkdownText } from "../lib/plainMarkdownText";
 import {
   STAGE_RUN_ATTENTION_CHIP_CLASSNAME,
   WORK_ORDER_CHIP_CLASSNAME,
@@ -27,7 +28,7 @@ export function WorkOrderAttentionChip({
   return (
     <span
       className={cn(WORK_ORDER_CHIP_CLASSNAME, STAGE_RUN_ATTENTION_CHIP_CLASSNAME[reason], className)}
-      title={plainChipLabel(text)}
+      title={plainMarkdownText(text)}
     >
       {inProgress && <Icon className="size-3 shrink-0 animate-spin" aria-hidden />}
       <MarkdownContent
@@ -39,12 +40,4 @@ export function WorkOrderAttentionChip({
       />
     </span>
   );
-}
-
-function plainChipLabel(value: string): string {
-  return value
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .trim();
 }

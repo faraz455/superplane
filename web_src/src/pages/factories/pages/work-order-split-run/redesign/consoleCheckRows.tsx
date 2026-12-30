@@ -2,6 +2,7 @@ import type { FactoriesFactoryPullRequest } from "@/api-client";
 import { FramePanel } from "@/components/reui/frame";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { InlineMarkdown } from "@/pages/app/InlineMarkdown";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useContext, useId, useState, type ReactNode } from "react";
 
@@ -280,7 +281,11 @@ function ConsoleCheckRow({ check }: { check: WorkOrderCheckPresentation }) {
       <CheckLevelIcon level={check.level} />
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-medium text-foreground">{workOrderCheckDisplayName(check)}</p>
-        {check.summary ? <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">{check.summary}</p> : null}
+        {check.summary ? (
+          <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">
+            <InlineMarkdown content={check.summary} />
+          </p>
+        ) : null}
       </div>
     </div>
   );
