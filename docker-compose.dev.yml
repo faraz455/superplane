@@ -203,6 +203,10 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+    networks:
+      - default
+      - runners
+
     links:
       - db:db
       - rabbitmq:rabbitmq
@@ -321,6 +325,11 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+
+networks:
+  # Agents run code of the workspace repositories. Their containers can reach
+  # only the app, not the database or the message broker.
+  runners: {}
 
 volumes:
   go-pkg-cache:

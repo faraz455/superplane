@@ -328,7 +328,7 @@ as `node` through `setpriv`:
 docker:
   image: ghcr.io/superplanehq/runner:<runner-release>
   architecture: amd64
-  network: superplane_default
+  network: superplane_runners
   runnerApiUrl: http://app:8000
   init: true
   user: "0:0"

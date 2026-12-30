@@ -12,7 +12,7 @@ export
 DB_NAME=superplane
 DB_PASSWORD=the-cake-is-a-lie
 BASE_URL?=https://app.superplane.com
-LOCAL_RUNNER_NETWORK?=superplane_default
+LOCAL_RUNNER_NETWORK?=superplane_runners
 
 # Quiet BuildKit and Compose progress in CI. Use DEBUG=1 for full logs.
 COMPOSE_PROGRESS := auto

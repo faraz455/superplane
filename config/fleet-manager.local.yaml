@@ -16,12 +16,16 @@ fleets:
       image: superplane-runner-local:dev
       architecture: amd64
       runnerApiUrl: http://app:8000
-      network: superplane_default
+      # Only the app is in this network, not the database.
+      network: superplane_runners
       # Without an init process, a stopped test server stays a zombie process.
       init: true
       # One task can run a test database and a build at the same time.
       memory: 4g
       cpus: 4
       pidsLimit: 4096
+      # Docker Desktop always adds this name for the computer. Agents must not
+      # find the services of the computer with it.
       extraHosts:
-        - host.docker.internal:host-gateway
+        - host.docker.internal:127.0.0.1
+        - host.docker.internal:::1

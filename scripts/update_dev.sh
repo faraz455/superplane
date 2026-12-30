@@ -57,7 +57,7 @@ check_working_tree() {
 check_app() {
   make dev.test.is.running
   local tasks
-  tasks="$(docker ps -q --filter label=superplane.managed-runner=true --filter "network=${LOCAL_RUNNER_NETWORK:-superplane_default}" | wc -l | tr -d ' ')"
+  tasks="$(docker ps -q --filter label=superplane.managed-runner=true --filter "network=${LOCAL_RUNNER_NETWORK:-superplane_runners}" | wc -l | tr -d ' ')"
   [ "$tasks" -eq 0 ] || stop "Agents are at work in ${tasks} runner(s). Wait until they finish, then run \`make update\` again."
 }
 
