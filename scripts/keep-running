@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#
+# Run a command and start it again each time it stops. Wait between two starts,
+# so that a command that fails at once does not use the full CPU. An interrupt
+# stops both the command and the loop.
+#
+# Usage: scripts/keep-running <command> [argument...]
+#
+set -uo pipefail
+
+delay="${KEEP_RUNNING_DELAY_SECONDS:-5}"
+child=""
+stop() {
+  trap - INT TERM
+  [ -z "$child" ] || kill -TERM "$child" 2>/dev/null
+  wait
+  exit 130
+}
+trap stop INT TERM
+
+while true; do
+  "$@" &
+  child=$!
+  wait "$child"
+  status=$?
+  echo "keep-running: '$*' stopped with status ${status}. Starting it again in ${delay} seconds." >&2
+  sleep "$delay" &
+  child=$!
+  wait "$child"
+done

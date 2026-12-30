@@ -3,7 +3,10 @@ tmp_dir = "tmp"
 
 [build]
 cmd = "go build -tags licensedev -o ./tmp/superplane cmd/server/main.go"
-bin = "tmp/superplane"
+# The server stops when it loses the database or RabbitMQ. Start it again then.
+# Do not use the Air option "rerun": it can start two servers when a rebuild
+# comes during its delay. A failed build does not start the server.
+full_bin = "scripts/keep-running ./tmp/superplane"
 # Debounce rebuilds when many files change at once (avoids racing builds / missing binary).
 delay = 500
 # Include js so go:embed sources (e.g. pkg/components/runner/claude/run.js) trigger rebuilds.

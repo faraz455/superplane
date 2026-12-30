@@ -236,6 +236,10 @@ test.ci.failure.intake:
 test.dev.disk:
 	bash scripts/check_dev_disk_space_test.sh
 
+.PHONY: test.dev.scripts
+test.dev.scripts:
+	bash scripts/keep_running_test.sh
+
 .PHONY: dev.setup.runner.fleet
 dev.setup.runner.fleet:
 	@$(MAKE) dev.test.is.running

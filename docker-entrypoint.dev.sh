@@ -14,6 +14,9 @@ stop_watchers() {
   local i
   for i in 1 2 3; do
     pkill -9 -x air 2>/dev/null || true
+    # Stop the restart loops before the processes that they start again.
+    pkill -9 -f 'scripts/keep-running ' 2>/dev/null || true
+    pkill -9 -f 'tmp/superplane$' 2>/dev/null || true
     pkill -9 -f 'node_modules/.bin/vite' 2>/dev/null || true
     sleep 1
   done
@@ -24,12 +27,12 @@ stop_watchers
 # and the marker exists. Ctrl-C means that the stack must stay stopped.
 marker=/var/tmp/superplane-dev-server
 touch "$marker"
-trap 'rm -f "$marker"; exit 130' INT
+trap 'rm -f "$marker"; stop_watchers; exit 130' INT
 
 air &
 
 cd web_src
-npm run dev &
+../scripts/keep-running npm run dev &
 cd ..
 
 wait -n
