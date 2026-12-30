@@ -232,6 +232,7 @@ export const FIRST_RUN_COPY = {
     stageScoring: "Agent review started. Open the board to review and start work.",
     emptyImport: (source = "your backlog") => `We did not find any issues to import from ${source}`,
     emptyNext: "You can create a new task on your board.",
+    importFailed: (source = "your backlog") => `SuperPlane could not import tickets from ${source}`,
     stageScored: (total: number) => `${ticketCount(total)} scored`,
     readyCount: (count: number) => (count === 1 ? "1 ready to run" : `${count} ready to run`),
     goToBoard: "Go to your board",

@@ -11,12 +11,13 @@ export function FirstRunAnalysisHost(args: {
   onGoToBoard: () => void;
 }) {
   const { organizationId, factoryId, chrome, selectedRepo, onGoToBoard } = args;
-  const { progress, sourceName, failed } = useFirstRunAnalysis(organizationId, factoryId);
+  const { progress, sourceName, failed, importFailed } = useFirstRunAnalysis(organizationId, factoryId);
   return (
     <FirstRunAnalysisScreen
       progress={progress}
       sourceName={sourceName}
       failed={failed}
+      importFailed={importFailed}
       chrome={chrome}
       sphere={analysisSphereFor(selectedRepo, progress.total)}
       onGoToBoard={onGoToBoard}

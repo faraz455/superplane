@@ -74,7 +74,24 @@ describe("FirstRunAnalysisScreen", () => {
     expect(document.querySelector(".animate-spin")).not.toBeInTheDocument();
   });
 
-  it("shows an import failure without the empty result", () => {
+  it("ends the wait and names the source when the import fails", () => {
+    render(
+      <FirstRunAnalysisScreen
+        progress={{ total: 0, scored: 0, ready: 0, stageIndex: 0, empty: false }}
+        sourceName="GitHub issues"
+        importFailed
+        onGoToBoard={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("SuperPlane could not import tickets from GitHub issues")).toBeInTheDocument();
+    expect(screen.getByTestId("first-run-analysis-empty")).toHaveTextContent(FIRST_RUN_COPY.analysis.emptyNext);
+    expect(screen.queryByText(FIRST_RUN_COPY.analysis.stageImporting)).not.toBeInTheDocument();
+    expect(screen.queryByText(FIRST_RUN_COPY.analysis.failure)).not.toBeInTheDocument();
+    expect(document.querySelector(".animate-spin")).not.toBeInTheDocument();
+  });
+
+  it("does not show a wait when the progress cannot be read", () => {
     render(
       <FirstRunAnalysisScreen
         progress={{ total: 0, scored: 0, ready: 0, stageIndex: 0, empty: false }}
@@ -84,6 +101,8 @@ describe("FirstRunAnalysisScreen", () => {
     );
 
     expect(screen.getByText(FIRST_RUN_COPY.analysis.failure)).toBeInTheDocument();
+    expect(screen.queryByText(FIRST_RUN_COPY.analysis.stageImporting)).not.toBeInTheDocument();
+    expect(document.querySelector(".animate-spin")).not.toBeInTheDocument();
     expect(screen.queryByText("🤔")).not.toBeInTheDocument();
     expect(screen.queryByTestId("first-run-analysis-empty")).not.toBeInTheDocument();
   });

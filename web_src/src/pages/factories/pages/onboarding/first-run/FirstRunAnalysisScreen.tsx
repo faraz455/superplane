@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Check, Loader2 } from "lucide-react";
+import { Check, Loader2, TriangleAlert } from "lucide-react";
 
 import { FIRST_RUN_COPY } from "./firstRunCopy";
 import type { FirstRunAnalysisProgress } from "./firstRunAnalysisProgress";
@@ -8,11 +8,14 @@ import { FirstRunHeading, FirstRunShell } from "./FirstRunShell";
 import type { FirstRunSphereProps } from "./FirstRunSpherePane";
 import type { FirstRunChrome } from "./firstRunTypes";
 
-type StageState = "done" | "current" | "pending" | "empty";
+type StageState = "done" | "current" | "pending" | "empty" | "failed";
 
 function StageIcon({ state }: { state: StageState }) {
   if (state === "done") {
     return <Check className="size-3.5 shrink-0 text-emerald-600" strokeWidth={2.5} aria-hidden />;
+  }
+  if (state === "failed") {
+    return <TriangleAlert className="size-3.5 shrink-0 text-amber-500" aria-hidden />;
   }
   if (state === "empty") {
     return (
@@ -41,13 +44,16 @@ function StageIcon({ state }: { state: StageState }) {
  */
 function stageRows(
   progress: FirstRunAnalysisProgress,
-  sourceName?: string,
+  { sourceName, failed, importFailed }: { sourceName?: string; failed: boolean; importFailed: boolean },
 ): Array<{ label: string; state: StageState; count?: string }> {
   const copy = FIRST_RUN_COPY.analysis;
   if (progress.empty) {
     return [{ label: copy.emptyImport(sourceName), state: "empty" }];
   }
   if (progress.stageIndex === 0) {
+    // Nothing more arrives after a failure, so do not show a wait.
+    if (importFailed) return [{ label: copy.importFailed(sourceName), state: "failed" }];
+    if (failed) return [];
     return [
       { label: copy.stageImporting, state: "current" },
       { label: copy.stageScoringPending, state: "pending" },
@@ -66,6 +72,7 @@ export function FirstRunAnalysisScreen({
   progress,
   sourceName,
   failed = false,
+  importFailed = false,
   chrome,
   sphere,
   onGoToBoard,
@@ -73,13 +80,17 @@ export function FirstRunAnalysisScreen({
   progress: FirstRunAnalysisProgress;
   /** Ticket source display name, e.g. "GitHub issues". */
   sourceName?: string;
+  /** The progress cannot be read. */
   failed?: boolean;
+  /** The import ended without tickets because of an error. */
+  importFailed?: boolean;
   chrome?: FirstRunChrome;
   sphere?: FirstRunSphereProps;
   onGoToBoard: () => void;
 }) {
   const copy = FIRST_RUN_COPY.analysis;
-  const rows = stageRows(progress, sourceName);
+  const rows = stageRows(progress, { sourceName, failed, importFailed });
+  const createTaskNext = progress.empty || (importFailed && progress.stageIndex === 0);
 
   return (
     <FirstRunShell testId="first-run-analysis" chrome={chrome} sphere={sphere} visual="preview">
@@ -104,7 +115,7 @@ export function FirstRunAnalysisScreen({
         ))}
       </ol>
 
-      {progress.empty ? (
+      {createTaskNext ? (
         <p className="mt-4 text-[13px] text-muted-foreground" data-testid="first-run-analysis-empty">
           {copy.emptyNext}
         </p>

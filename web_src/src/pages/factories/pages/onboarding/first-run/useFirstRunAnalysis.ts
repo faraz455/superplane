@@ -29,7 +29,14 @@ function importSettled(createdAt?: string): boolean {
 export function useFirstRunAnalysis(
   organizationId: string,
   factoryId: string,
-): { progress: FirstRunAnalysisProgress; sourceName?: string; failed: boolean } {
+): {
+  progress: FirstRunAnalysisProgress;
+  sourceName?: string;
+  /** The progress cannot be read. The import itself can still be correct. */
+  failed: boolean;
+  /** No tickets come from this import, so the page must not show a wait. */
+  importFailed: boolean;
+} {
   const intakes = useFactoryIntakes(organizationId, factoryId);
   const intake = firstRunBacklogIntake(intakes.data);
   const runs = useFactoryIntakeRuns(organizationId, factoryId, intake?.id);
@@ -49,11 +56,7 @@ export function useFirstRunAnalysis(
       itemCount: intake?.initialImportItemCount,
     }),
     sourceName: lineIntakeSourceForApiSource(intake?.source)?.name,
-    failed: Boolean(
-      intakes.isError ||
-        runs.isError ||
-        backlogIntakeMissing ||
-        initialImportFailed(initialImportStatus, importIsSettled),
-    ),
+    failed: intakes.isError || runs.isError,
+    importFailed: backlogIntakeMissing || initialImportFailed(initialImportStatus, importIsSettled),
   };
 }
