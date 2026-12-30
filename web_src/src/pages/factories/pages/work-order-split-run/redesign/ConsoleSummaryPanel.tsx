@@ -28,10 +28,16 @@ import { VerificationGapContext } from "../verificationGapContext";
 import { VERIFICATION_KEY, verificationGap } from "../../../lib/verificationResult";
 import { ConsoleCheckRows, PullRequestConfidence, StageReviewConfidence } from "./consoleCheckRows";
 import { ConsoleSummaryContext } from "./consoleSummaryContext";
+import { DraftPullRequestNote } from "./DraftPullRequestNote";
 import { PullRequestChecksContext, PullRequestAssessmentFailuresContext } from "./pullRequestChecksContext";
 import type { SplitRunFixture } from "../splitRunMocks";
 import { splitRunPanelArtifacts } from "../splitRunPopupModel";
-import { isPullRequestReviewFooter, openReviewPullRequests, pullRequestReviewNote } from "../splitRunPullRequestReview";
+import {
+  firstDraftPullRequest,
+  isPullRequestReviewFooter,
+  openReviewPullRequests,
+  pullRequestReviewNote,
+} from "../splitRunPullRequestReview";
 import type { SplitRunSource } from "../splitRunSource";
 import type { AutomationStage, outcomeSummary } from "./automationsViewModel";
 import { PanelStatusTitle } from "./redesignShared";
@@ -56,6 +62,7 @@ type ConsoleSummaryPanelProps = {
   /** Cancels the live run. The live note shows Stop only when set. */
   onStopLiveRun?: () => void;
   organizationId?: string;
+  factoryId?: string;
   assigneeIds?: string[];
   labelControl?: ReactNode;
   owner?: OrgUserDisplay;
@@ -75,6 +82,7 @@ export function ConsoleSummaryPanel({
   actionBusy = false,
   onStopLiveRun,
   organizationId,
+  factoryId,
   assigneeIds,
   labelControl,
   owner,
@@ -116,6 +124,9 @@ export function ConsoleSummaryPanel({
                 footer={fixture.footer}
                 actionBusy={actionBusy}
                 onStop={onStopLiveRun}
+                draft={firstDraftPullRequest(panel.panelPullRequests)}
+                organizationId={organizationId}
+                factoryId={factoryId}
               />
               <StageReviewConfidence
                 pullRequests={panel.reviewedPullRequests}
@@ -292,6 +303,9 @@ function SummaryDecisionStrip({
   footer,
   actionBusy,
   onStop,
+  draft,
+  organizationId,
+  factoryId,
 }: {
   hasDecision: boolean;
   panelReview?: ReactNode;
@@ -301,6 +315,9 @@ function SummaryDecisionStrip({
   footer: SplitRunFixture["footer"];
   actionBusy: boolean;
   onStop?: () => void;
+  draft?: FactoriesFactoryPullRequest;
+  organizationId?: string;
+  factoryId?: string;
 }) {
   if (hasDecision) {
     return panelReview ? <FramePanel className={decisionClassName}>{panelReview}</FramePanel> : null;
@@ -308,7 +325,7 @@ function SummaryDecisionStrip({
   if (isLive) {
     return <ConsoleLiveNote stage={liveStage} footer={footer} actionBusy={actionBusy} onStop={onStop} />;
   }
-  return <ConsoleWaitingNote />;
+  return <ConsoleWaitingNote draft={draft} organizationId={organizationId} factoryId={factoryId} />;
 }
 
 /** The stage board review note brings its own green card, so its section stays untinted. */
@@ -364,7 +381,22 @@ function ConsoleLiveNote({
 }
 
 /** Strip for an open task with no decision and no live run. */
-function ConsoleWaitingNote() {
+function ConsoleWaitingNote({
+  draft,
+  organizationId,
+  factoryId,
+}: {
+  draft?: FactoriesFactoryPullRequest;
+  organizationId?: string;
+  factoryId?: string;
+}) {
+  if (draft) {
+    return (
+      <FramePanel className="py-3" data-testid="redesign-console-draft-note">
+        <DraftPullRequestNote pullRequest={draft} organizationId={organizationId} factoryId={factoryId} />
+      </FramePanel>
+    );
+  }
   return (
     <FramePanel className="py-3" data-testid="redesign-console-waiting-note">
       <Alert className={FLAT_ALERT_CLASSNAME}>

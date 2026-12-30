@@ -158,6 +158,7 @@ export function AutomationsConsoleVariant({
         onRerunStep={onRerunStep}
       />
       <ConsoleSummaryPanel
+        factoryId={factoryId}
         labelControl={labelControl}
         fixture={fixture}
         outcome={outcome}

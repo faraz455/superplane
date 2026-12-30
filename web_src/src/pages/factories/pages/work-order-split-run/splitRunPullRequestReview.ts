@@ -69,6 +69,12 @@ export function openReviewPullRequests(
   );
 }
 
+export function firstDraftPullRequest(
+  pullRequests: FactoriesFactoryPullRequest[],
+): FactoriesFactoryPullRequest | undefined {
+  return pullRequests.find((pullRequest) => pullRequestState(pullRequest.state) === "draft" && pullRequest.url?.trim());
+}
+
 export function multiplePullRequestReviewCopy(count: number, hasVerificationGap = false): PullRequestReviewCopy {
   return {
     headline: hasVerificationGap
