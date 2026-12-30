@@ -538,10 +538,7 @@ func evaluateBuildStatuses(builds []BuildStatus, selectedKeys []string, timedOut
 		return evaluation
 	}
 
-	if timedOut {
-		evaluation.Outcome = waitBuildsOutcomeTimedOut
-		return evaluation
-	}
+	// Finished builds have a result, also when it arrives after the timeout.
 	if len(failed) > 0 {
 		evaluation.Outcome = waitBuildsOutcomeFailed
 		return evaluation

@@ -167,10 +167,7 @@ func evaluatePullRequestChecks(checks []PullRequestCheck, selectedNames []string
 	}
 
 	evaluation.AllTerminal = true
-	if timedOut {
-		evaluation.Outcome = waitChecksOutcomeTimedOut
-		return evaluation
-	}
+	// Finished checks have a result, also when it arrives after the timeout.
 	if len(failed) > 0 {
 		evaluation.Outcome = waitChecksOutcomeFailed
 		return evaluation

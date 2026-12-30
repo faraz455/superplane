@@ -136,11 +136,15 @@ func Test__EvaluatePullRequestChecks(t *testing.T) {
 		assert.False(t, evaluation.AllTerminal)
 	})
 
-	t.Run("timeout after selected checks are terminal", func(t *testing.T) {
+	t.Run("finished checks keep their result after the timeout", func(t *testing.T) {
 		t.Parallel()
 		evaluation := evaluatePullRequestChecks([]PullRequestCheck{passed}, []string{"DCO"}, true)
-		assert.Equal(t, waitChecksOutcomeTimedOut, evaluation.Outcome)
+		assert.Equal(t, waitChecksOutcomePassed, evaluation.Outcome)
 		assert.True(t, evaluation.AllTerminal)
+
+		evaluation = evaluatePullRequestChecks([]PullRequestCheck{passed, failed}, []string{"DCO", "build"}, true)
+		assert.Equal(t, waitChecksOutcomeFailed, evaluation.Outcome)
+		require.Len(t, evaluation.FailedChecks, 1)
 	})
 }
 

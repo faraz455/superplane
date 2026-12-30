@@ -34,6 +34,14 @@ func Test__EvaluateBuildStatuses(t *testing.T) {
 		assert.Equal(t, waitBuildsOutcomeTimedOut, timedOut.Outcome)
 	})
 
+	t.Run("finished builds keep their result after the timeout", func(t *testing.T) {
+		passed := evaluateBuildStatuses(builds(passing), []string{"build-a"}, true)
+		assert.Equal(t, waitBuildsOutcomePassed, passed.Outcome)
+
+		failed := evaluateBuildStatuses(builds(CommitStatus{Key: "build-a", State: "FAILED"}), []string{"build-a"}, true)
+		assert.Equal(t, waitBuildsOutcomeFailed, failed.Outcome)
+	})
+
 	t.Run("failed builds fail", func(t *testing.T) {
 		evaluation := evaluateBuildStatuses(builds(
 			passing,
