@@ -4,14 +4,10 @@ import { Navigate, Outlet, useLocation } from "react-router";
 
 import { useFactoriesLayout } from "../../layout/factoriesLayoutContext";
 import { factoryHomePath, factoryOverviewPath, factorySetupPath, firstFactoryLineId } from "../../lib/factoryPagePaths";
-import { holdSetupAfterThisVisitCompletes } from "./onboardingGateState";
+import { holdSetupAfterThisVisitCompletes, isWorkspaceSetupRoute } from "./onboardingGateState";
 import { needsFactoryWebOnboarding } from "./onboardingStatus";
 import { WorkspaceFirstApply } from "./WorkspaceFirstApply";
 import { useOnboardingStorybook } from "./useOnboardingStorybook";
-
-function isWorkspaceSetupRoute(pathname: string) {
-  return /\/workspaces\/[^/]+\/(?:setup|onboarding)\/?$/.test(pathname);
-}
 
 function isWorkspaceIntegrationSetupRoute(pathname: string) {
   return /\/workspaces\/[^/]+\/settings\/organization\/integrations(?:\/|$)/.test(pathname);
