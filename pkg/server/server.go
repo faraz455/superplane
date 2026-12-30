@@ -320,6 +320,13 @@ func startWorkers(
 		go w.Start(context.Background())
 	}
 
+	if os.Getenv("START_FACTORY_PULL_REQUEST_SYNC_WORKER") == "yes" {
+		log.Println("Starting Factory Pull Request Sync Worker")
+
+		w := workers.NewFactoryPullRequestSyncWorker(encryptor, registry)
+		go w.Start(context.Background())
+	}
+
 	if os.Getenv("START_PRICE_BOOK_SYNC_WORKER") == "yes" {
 		log.Println("Starting Price Book Sync Worker")
 

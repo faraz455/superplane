@@ -520,6 +520,32 @@ func ListGitHubFactoryPullRequestsForWebhook(
 	return pullRequests, nil
 }
 
+// ListGitHubPullRequestsToSync returns open and draft pull requests after the
+// given ID, in ID order. It skips workspaces that cannot reach GitHub:
+// suspended organizations and integrations that are not ready.
+func ListGitHubPullRequestsToSync(tx *gorm.DB, after uuid.UUID, limit int) ([]FactoryPullRequest, error) {
+	var pullRequests []FactoryPullRequest
+	err := tx.Model(&FactoryPullRequest{}).
+		Select("factory_pull_requests.*").
+		Joins("JOIN organizations ON organizations.id = factory_pull_requests.organization_id").
+		Joins("JOIN factories ON factories.id = factory_pull_requests.factory_id").
+		Joins("JOIN factory_work_orders ON factory_work_orders.id = factory_pull_requests.work_order_id").
+		Joins(`JOIN app_installations ON app_installations.organization_id = factories.organization_id
+			AND app_installations.id::text = factories.onboarding_config->>'vcs_integration_id'`).
+		Where("factory_pull_requests.provider = ?", FactoryPullRequestProviderGitHub).
+		Where("factory_pull_requests.state IN ?", []string{FactoryPullRequestStateOpen, FactoryPullRequestStateDraft}).
+		Where("factory_pull_requests.id > ?", after).
+		Where("organizations.deleted_at IS NULL AND organizations.suspended_at IS NULL").
+		Where("factories.deleted_at IS NULL").
+		Where("factory_work_orders.result IS DISTINCT FROM ?", FactoryWorkOrderResultArchived).
+		Where("app_installations.deleted_at IS NULL").
+		Where("app_installations.app_name = ? AND app_installations.state = ?", ProviderGitHub, IntegrationStateReady).
+		Order("factory_pull_requests.id").
+		Limit(limit).
+		Find(&pullRequests).Error
+	return pullRequests, err
+}
+
 // ListWorkOrdersByPullRequestNumbers resolves imported tasks in one query.
 // Numbers are scoped to this factory, provider, and repository.
 func (f *Factory) ListWorkOrdersByPullRequestNumbers(tx *gorm.DB, provider, repository string, numbers []int64) (map[int64]FactoryWorkOrder, error) {
