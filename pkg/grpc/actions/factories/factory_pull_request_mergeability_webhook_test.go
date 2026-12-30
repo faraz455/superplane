@@ -1276,6 +1276,58 @@ func TestRefreshFactoryPullRequestMergeabilityFromGitHubEvent_ClosesWorkOrder(t 
 		assert.Equal(t, models.FactoryWorkOrderResultCompleted, reloaded.Result, "one merged pull request completes the task")
 	})
 
+	t.Run("opens the task again when its pull request is reopened", func(t *testing.T) {
+		reopenedPayload := func(number int64, updatedAt time.Time) []byte {
+			return []byte(fmt.Sprintf(`{
+				"action": "reopened",
+				"repository": {"full_name": "acme/app"},
+				"sender": {"login": "alex"},
+				"pull_request": {"number": %d, "draft": false, "updated_at": %q, "head": {"sha": "abc123"}}
+			}`, number, updatedAt.UTC().Format(time.RFC3339)))
+		}
+		stored := func(t *testing.T, factory *models.Factory, number int64) *models.FactoryPullRequest {
+			t.Helper()
+			pullRequest, err := factory.FindPullRequest(db, models.FactoryPullRequestLookup{
+				Provider: models.FactoryPullRequestProviderGitHub, Repository: "acme/app", Number: number,
+			})
+			require.NoError(t, err)
+			return pullRequest
+		}
+		stubFactoryGitHub(t, mergeableFactoryGitHub("abc123"))
+
+		factory, order, webhook := setupOpenOrder(t, "acme/app", 70)
+		deliver(webhook, closedPayload("acme/app", 70, false))
+		deliver(webhook, reopenedPayload(70, time.Now().Add(-time.Hour)))
+		assert.Equal(t, models.FactoryPullRequestStateClosed, stored(t, factory, 70).State, "an event from before the close changes nothing")
+		assert.Equal(t, models.FactoryWorkOrderResultPRClosed, reload(t, factory, order.ID).Result)
+
+		reopened := reopenedPayload(70, time.Now())
+		deliver(webhook, reopened)
+		assert.Equal(t, models.FactoryPullRequestStateOpen, stored(t, factory, 70).State)
+		reloaded := reload(t, factory, order.ID)
+		assert.Equal(t, models.FactoryWorkOrderStateOpen, reloaded.State)
+		assert.Empty(t, reloaded.Result)
+
+		deliver(webhook, closedPayload("acme/app", 70, false))
+		deliver(webhook, reopened)
+		assert.Equal(t, models.FactoryPullRequestStateClosed, stored(t, factory, 70).State, "a repeated event changes nothing")
+		deliver(webhook, reopenedPayload(70, time.Now().Add(time.Minute)))
+		assert.Equal(t, models.FactoryPullRequestStateOpen, stored(t, factory, 70).State)
+
+		deliver(webhook, closedPayload("acme/app", 70, true))
+		assert.Equal(t, models.FactoryWorkOrderResultCompleted, reload(t, factory, order.ID).Result)
+		deliver(webhook, reopenedPayload(70, time.Now().Add(time.Hour)))
+		assert.Equal(t, models.FactoryPullRequestStateMerged, stored(t, factory, 70).State)
+
+		factory, order, webhook = setupOpenOrder(t, "acme/app", 71)
+		deliver(webhook, closedPayload("acme/app", 71, false))
+		order = reload(t, factory, order.ID)
+		require.NoError(t, db.Model(order).Update("result", models.FactoryWorkOrderResultManualRejected).Error)
+		deliver(webhook, reopenedPayload(71, time.Now()))
+		assert.Equal(t, models.FactoryPullRequestStateOpen, stored(t, factory, 71).State)
+		assert.Equal(t, models.FactoryWorkOrderStateClosed, reload(t, factory, order.ID).State, "a person closed this task")
+	})
+
 	t.Run("publishes the runs that the close cancels", func(t *testing.T) {
 		factory, order, webhook := setupOpenOrder(t, "acme/app", 69)
 		app, entrypoint := support.CreateFactoryAppWithOnRunTrigger(t, r, factory.ID, "review", "start")

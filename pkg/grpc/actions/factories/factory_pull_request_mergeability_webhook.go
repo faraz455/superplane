@@ -63,6 +63,10 @@ func RefreshFactoryPullRequestMergeabilityFromGitHubEvent(
 		return
 	}
 
+	if isGitHubPullRequestReopenedEvent(eventType, payload) {
+		reopenFactoryPullRequestsFromGitHub(db, integration, payload)
+	}
+
 	_, numbers, sha := githubMergeabilityWebhookRefFromPayload(payload)
 	pullRequests, err := models.ListOpenGitHubFactoryPullRequestsForWebhook(
 		db,
@@ -497,6 +501,12 @@ func VerifyGitHubFactoryMergeabilitySignature(
 func isGitHubPullRequestClosedEvent(eventType string, payload githubMergeabilityWebhookPayload) bool {
 	return strings.EqualFold(strings.TrimSpace(eventType), "pull_request") &&
 		strings.EqualFold(strings.TrimSpace(payload.Action), "closed") &&
+		payload.PullRequest != nil
+}
+
+func isGitHubPullRequestReopenedEvent(eventType string, payload githubMergeabilityWebhookPayload) bool {
+	return strings.EqualFold(strings.TrimSpace(eventType), "pull_request") &&
+		strings.EqualFold(strings.TrimSpace(payload.Action), "reopened") &&
 		payload.PullRequest != nil
 }
 

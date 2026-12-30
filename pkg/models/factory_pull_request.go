@@ -395,6 +395,62 @@ func (p *FactoryPullRequest) SyncDraftState(tx *gorm.DB, snapshot FactoryPullReq
 	return changed && err == nil, err
 }
 
+// Reopen records that the provider opened a closed pull request again. It
+// ignores an event that is older than the close or that it already used. It
+// also opens a task that closed only because its pull requests closed without
+// a merge. ClosedAt keeps the first close, because the metrics use it.
+func (p *FactoryPullRequest) Reopen(
+	tx *gorm.DB,
+	order *FactoryWorkOrder,
+	snapshot FactoryPullRequestDraftStateSnapshot,
+	automation *factory.AutomationRef,
+) (pullRequestOpened, taskOpened bool, err error) {
+	err = tx.Transaction(func(inner *gorm.DB) error {
+		// Startup and merge lock the task before the PR.
+		if err := order.LockForUpdate(inner); err != nil {
+			return err
+		}
+		if err := p.LockForUpdate(inner); err != nil {
+			return err
+		}
+		if p.State != FactoryPullRequestStateClosed {
+			return nil
+		}
+		if p.ClosedAt != nil && snapshot.UpdatedAt.Before(p.ClosedAt.Truncate(time.Second)) {
+			return nil
+		}
+		if p.DraftStateUpdatedAt != nil && !snapshot.UpdatedAt.After(*p.DraftStateUpdatedAt) {
+			return nil
+		}
+		state := FactoryPullRequestStateOpen
+		if snapshot.Draft {
+			state = FactoryPullRequestStateDraft
+		}
+		if err := p.Update(inner, FactoryPullRequestPatch{State: &state, Automation: automation}); err != nil {
+			return err
+		}
+		if err := inner.Model(p).UpdateColumn("draft_state_updated_at", snapshot.UpdatedAt).Error; err != nil {
+			return err
+		}
+		p.DraftStateUpdatedAt = &snapshot.UpdatedAt
+		pullRequestOpened = true
+
+		if order.State != FactoryWorkOrderStateClosed || order.Result != FactoryWorkOrderResultPRClosed {
+			return nil
+		}
+		taskOpened, err = order.UpdateStatus(inner, FactoryWorkOrderStatusUpdate{
+			ToState:    FactoryWorkOrderStateOpen,
+			Automation: automation,
+			SkipSame:   true,
+		})
+		return err
+	})
+	if err != nil {
+		return false, false, err
+	}
+	return pullRequestOpened, taskOpened, nil
+}
+
 func (p *FactoryPullRequest) SetMergeability(tx *gorm.DB, snapshot FactoryPullRequestMergeabilitySnapshot) error {
 	now := time.Now()
 	headSHA := strings.TrimSpace(snapshot.HeadSHA)
