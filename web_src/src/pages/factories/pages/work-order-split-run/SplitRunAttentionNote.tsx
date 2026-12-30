@@ -105,6 +105,7 @@ export function SplitRunAttentionNote({
   factoryId,
   pullRequests,
   onAction,
+  detail,
   children,
 }: {
   note: SplitRunFooterNote;
@@ -128,6 +129,8 @@ export function SplitRunAttentionNote({
   factoryId?: string;
   pullRequests?: FactoriesFactoryPullRequest[];
   onAction?: (action: SplitRunFooterAction) => void;
+  /** More facts under the note text, such as the error of a failed run. */
+  detail?: ReactNode;
   children?: ReactNode;
 }) {
   const pullRequestNote = WaitingPullRequestReview({
@@ -163,6 +166,7 @@ export function SplitRunAttentionNote({
       actionsOnly={actionsOnly}
       startEmphasis={startEmphasis}
       onAction={onAction}
+      detail={detail}
     />
   );
 }
@@ -181,6 +185,7 @@ function StandardAttentionNote({
   actionsOnly = false,
   startEmphasis = "filled",
   onAction,
+  detail,
 }: {
   note: SplitRunFooterNote;
   tone?: SplitRunDecisionTone;
@@ -195,6 +200,7 @@ function StandardAttentionNote({
   actionsOnly?: boolean;
   startEmphasis?: StartEmphasis;
   onAction?: (action: SplitRunFooterAction) => void;
+  detail?: ReactNode;
 }) {
   if (actionsOnly) {
     return (
@@ -221,6 +227,7 @@ function StandardAttentionNote({
         modelSelect={modelSelect}
         stacked={stacked}
         onAction={onAction}
+        detail={detail}
       />
     );
   }
@@ -251,6 +258,7 @@ function StandardAttentionNote({
               />
             </div>
           ) : null}
+          {detail}
         </div>
         <NoteActionRow
           note={note}
@@ -278,6 +286,7 @@ function CompactAttentionNote({
   modelSelect,
   stacked = false,
   onAction,
+  detail,
 }: {
   note: SplitRunFooterNote;
   actions: SplitRunFooterAction[];
@@ -288,6 +297,7 @@ function CompactAttentionNote({
   modelSelect?: ReactNode;
   stacked?: boolean;
   onAction?: (action: SplitRunFooterAction) => void;
+  detail?: ReactNode;
 }) {
   return (
     <div
@@ -303,6 +313,7 @@ function CompactAttentionNote({
           <StoppedHeadline note={note} />
         </h3>
         {note.text ? <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">{note.text}</p> : null}
+        {detail}
       </div>
       <NoteActionRow
         note={note}

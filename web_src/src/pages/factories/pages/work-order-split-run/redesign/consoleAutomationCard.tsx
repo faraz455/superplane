@@ -69,10 +69,12 @@ export function ConsoleAutomationCard({
   const phaseStatus = shownPhaseStatus(shownStatus);
   const shownPhase = phase && phaseStatus !== phase.status ? { ...phase, status: phaseStatus } : phase;
   const live = isLiveAutomationStatus(shownStatus);
+  // A failed card stays open, because its error tells the person what to do next.
+  const showsBody = live || shownStatus === "failed";
   const ticking =
     headerStatus === "running" && [...timing.values()].some((entry) => entry.workStartedAt && !entry.workEndedAt);
   const now = useTickingNow(ticking);
-  const [open, setOpen] = useState(live || expandIdle);
+  const [open, setOpen] = useState(showsBody || expandIdle);
   const closedByUser = useRef(false);
   useEffect(() => {
     if (live) {
@@ -83,11 +85,15 @@ export function ConsoleAutomationCard({
       setOpen(false);
       return;
     }
+    if (showsBody) {
+      setOpen(true);
+      return;
+    }
     if (expandIdle) {
       return;
     }
     setOpen(false);
-  }, [expandIdle, live]);
+  }, [expandIdle, live, showsBody]);
   const handleOpenChange = (next: boolean) => {
     closedByUser.current = !next;
     setOpen(next);

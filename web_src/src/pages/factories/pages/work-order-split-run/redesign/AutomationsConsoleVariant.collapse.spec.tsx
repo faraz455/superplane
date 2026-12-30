@@ -131,6 +131,25 @@ describe("AutomationsConsoleVariant card collapse", () => {
     expect(screen.queryByRole("button", { name: "Toggle Ingest details" })).not.toBeInTheDocument();
   });
 
+  it("keeps a failed card open until a person closes it", () => {
+    const { rerenderConsole } = renderConsole(SPLIT_RUN_RUNNING);
+    const failed = {
+      ...SPLIT_RUN_RUNNING,
+      lineStatus: "failed" as const,
+      footerTone: "failed" as const,
+      phases: SPLIT_RUN_RUNNING.phases.map((phase) =>
+        phase.id === "implement" ? { ...phase, status: "failed" as const } : phase,
+      ),
+    };
+
+    rerenderConsole(failed);
+    expect(cardState("Implementation")).toHaveAttribute("data-state", "open");
+
+    fireEvent.click(screen.getByRole("button", { name: "Toggle Implementation details" }));
+    rerenderConsole({ ...failed });
+    expect(cardState("Implementation")).toHaveAttribute("data-state", "closed");
+  });
+
   it("sums every Implement run on the card header", () => {
     renderConsole({
       ...SPLIT_RUN_RUNNING,

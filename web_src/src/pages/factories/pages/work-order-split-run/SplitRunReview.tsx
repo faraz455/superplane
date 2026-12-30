@@ -14,6 +14,7 @@ import {
 } from "../../lib/workOrderChecks";
 import { factoryAutomationRunHistoryPath } from "../../lib/factoryAutomationRunHistoryPath";
 import { WorkOrderCheckDialog } from "../../WorkOrderCheckDialog";
+import { FailedRunReason } from "./FailedRunReason";
 import { SplitRunAttentionNote } from "./SplitRunAttentionNote";
 import { StartConfirmDialog } from "./StartConfirmDialog";
 import { needsStartConfirm, persistSkipStartConfirm } from "./startConfirm";
@@ -113,6 +114,14 @@ function reviewAttentionNote(
   factoryKey?: string,
 ): SplitRunFooterNote {
   return creditBillingHrefForNote(note, creditBillingHref(organizationId, factoryKey));
+}
+
+/** A credit failure already names its reason, so only other failures show the run error. */
+function failedRunDetail(footer: SplitRunFooter, organizationId?: string): ReactNode {
+  if (footer.kind !== "failed" || !footer.run || !organizationId || footer.note?.cta?.destination === "billing") {
+    return undefined;
+  }
+  return <FailedRunReason organizationId={organizationId} run={footer.run} />;
 }
 
 type SplitRunReviewProps = {
@@ -239,6 +248,7 @@ export function SplitRunReview({
         factoryId={factoryId}
         pullRequests={pullRequests}
         onAction={handleAction}
+        detail={failedRunDetail(footer, organizationId)}
       >
         {children}
       </SplitRunAttentionNote>

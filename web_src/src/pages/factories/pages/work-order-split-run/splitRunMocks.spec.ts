@@ -29,7 +29,7 @@ import {
   VERIFY_STEP_CHECKS,
 } from "../../__fixtures__/workOrderCheckFixtures";
 import { REVIEW_CANDIDATE_WORK_ORDERS } from "../onboarding/first-run/reviewCandidates";
-import { splitRunDecisionTone } from "./splitRunFooter";
+import { SPLIT_RUN_FAILED_NOTE_TEXT, splitRunDecisionTone } from "./splitRunFooter";
 import { columnAppCheckRunsToDescribe, splitRunFixtureForWorkOrder, splitRunStatusLabel } from "./splitRunMocks";
 import { isPullRequestReviewFooter } from "./splitRunPullRequestReview";
 
@@ -1011,9 +1011,7 @@ describe("splitRunFixtureForWorkOrder", () => {
     expect(fixture.phases.at(-1)?.canvasSteps.at(-1)?.status).toBe("failed");
     expect(fixture.footerTone).toBe("failed");
     expect(fixture.waitingNotes.map((note) => note.headline)).toEqual(["Implement did not pass"]);
-    expect(fixture.waitingNotes[0]?.text).toBe(
-      "This automation did not finish. Fix the error, then run this step again.",
-    );
+    expect(fixture.waitingNotes[0]?.text).toBe(SPLIT_RUN_FAILED_NOTE_TEXT);
     expect(fixture.waitingNotes[0]?.cta?.label).toBe("View run details");
     expect(fixture.footer.attentionCard).toBe(true);
     expect(fixture.footer.actions.map((action) => action.label)).toEqual(["Reject", "Rerun"]);

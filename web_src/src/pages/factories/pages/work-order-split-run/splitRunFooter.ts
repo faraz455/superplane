@@ -168,7 +168,8 @@ export function isTaskResultFooter(footer: SplitRunFooter): boolean {
   return footer.status === "completed" || footer.status === "rejected";
 }
 
-export const SPLIT_RUN_FAILED_NOTE_TEXT = "This automation did not finish. Fix the error, then run this step again.";
+export const SPLIT_RUN_FAILED_NOTE_TEXT =
+  "This automation did not finish. Rerun starts this step from its beginning. It does not repeat earlier steps.";
 
 export const SPLIT_RUN_STOPPED_NOTE_TEXT = "This automation did not finish. This task still needs a decision.";
 
