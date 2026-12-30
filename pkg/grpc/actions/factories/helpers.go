@@ -82,6 +82,7 @@ func listWorkOrderFilters(req *pb.ListWorkOrdersRequest) models.ListFactoryWorkO
 	filters := models.ListFactoryWorkOrdersFilters{
 		Unassigned:      req.Unassigned,
 		ExcludeArchived: !req.GetIncludeArchived(),
+		Search:          req.GetSearch(),
 	}
 
 	if req.GetBeforeId() != "" {

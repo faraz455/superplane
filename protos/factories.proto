@@ -2491,6 +2491,9 @@ message ListWorkOrdersRequest {
   // Match any of the selected workspace labels.
   repeated string label_ids = 11;
   repeated string label_names = 12;
+  // Match this text in the task title or the task key, such as "SP-42".
+  // The match ignores case.
+  string search = 13;
 }
 
 message ListWorkOrdersResponse {

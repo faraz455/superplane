@@ -1213,6 +1213,8 @@ type ListFactoryWorkOrdersFilters struct {
 	ExcludeArchived bool
 	// OriginMatch keeps orders whose recorded origin is the same issue.
 	OriginMatch *WorkOrderOriginMatch
+	// Search keeps orders with this text in the title or the task key.
+	Search string
 }
 
 // WorkOrderOriginMatch is a SQL predicate over factory_work_orders.origin_url.
@@ -1331,6 +1333,14 @@ func (f *Factory) workOrdersQuery(tx *gorm.DB, filters ListFactoryWorkOrdersFilt
 
 	if filters.OriginMatch != nil && filters.OriginMatch.SQL != "" {
 		query = query.Where(filters.OriginMatch.SQL, filters.OriginMatch.Args...)
+	}
+
+	if search := strings.TrimSpace(filters.Search); search != "" {
+		pattern := containsLikePattern(search)
+		query = query.Where(
+			"(factory_work_orders.title ILIKE ? ESCAPE '\\' OR (?::text || '-' || factory_work_orders.number) ILIKE ? ESCAPE '\\')",
+			pattern, f.Key, pattern,
+		)
 	}
 
 	query = applyWorkOrderUserFilters(query, filters)

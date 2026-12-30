@@ -1,6 +1,7 @@
 package factories
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -331,4 +332,59 @@ func Test__ListWorkOrders_LineFilterKeepsFactoryAndState(t *testing.T) {
 	assert.Equal(t, closedOnLine.ID.String(), resp.Orders[0].GetId())
 	assert.NotEqual(t, draftHere.ID.String(), resp.Orders[0].GetId())
 	assert.NotEqual(t, otherDraft.ID.String(), resp.Orders[0].GetId())
+}
+
+func Test__ListWorkOrders_SearchesTitleAndKey(t *testing.T) {
+	r := support.Setup(t)
+	ctx := t.Context()
+	db := database.DB(ctx)
+
+	factoryModel, err := models.CreateFactory(db, r.Organization.ID, "Search", "", "SRCH")
+	require.NoError(t, err)
+	otherFactory, err := models.CreateFactory(db, r.Organization.ID, "Other search", "", "OTHR")
+	require.NoError(t, err)
+
+	refund, err := factoryModel.CreateWorkOrder(db, "Fix the Refund total", "", &r.User, nil, nil)
+	require.NoError(t, err)
+	discount, err := factoryModel.CreateWorkOrder(db, "Show 100% discount", "refund in the description", &r.User, nil, nil)
+	require.NoError(t, err)
+	column, err := factoryModel.CreateWorkOrder(db, `Rename user_id in C:\temp`, "", &r.User, nil, nil)
+	require.NoError(t, err)
+	archived, err := factoryModel.CreateWorkOrder(db, "Archived refund", "", &r.User, nil, nil)
+	require.NoError(t, err)
+	_, err = archived.Close(db, models.FactoryWorkOrderResultArchived, &r.User)
+	require.NoError(t, err)
+	_, err = otherFactory.CreateWorkOrder(db, "Refund in another workspace", "", &r.User, nil, nil)
+	require.NoError(t, err)
+
+	key := func(order *models.FactoryWorkOrder) string { return fmt.Sprintf("srch-%d", order.Number) }
+	for _, test := range []struct {
+		name   string
+		search string
+		want   []uuid.UUID
+	}{
+		{name: "title in another case", search: " rEFUND ", want: []uuid.UUID{refund.ID}},
+		{name: "task key in another case", search: key(discount), want: []uuid.UUID{discount.ID}},
+		{name: "percent sign is text", search: "0%", want: []uuid.UUID{discount.ID}},
+		{name: "percent sign is not a wildcard", search: "fix%total"},
+		{name: "underscore is not a wildcard", search: "r_id", want: []uuid.UUID{column.ID}},
+		{name: "underscore does not match a letter", search: "ref_nd"},
+		{name: "backslash is text", search: `C:\temp`, want: []uuid.UUID{column.ID}},
+		{name: "blank text does not filter", search: "  ", want: []uuid.UUID{refund.ID, discount.ID, column.ID}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			page, err := ListWorkOrders(ctx, r.Organization.ID.String(), &pb.ListWorkOrdersRequest{
+				FactoryId: factoryModel.ID.String(),
+				Search:    test.search,
+			})
+			require.NoError(t, err)
+
+			ids := make([]uuid.UUID, 0, len(page.Orders))
+			for _, order := range page.Orders {
+				ids = append(ids, uuid.MustParse(order.GetId()))
+			}
+			assert.ElementsMatch(t, test.want, ids)
+			assert.Equal(t, uint32(len(test.want)), page.TotalCount)
+		})
+	}
 }
