@@ -49,6 +49,7 @@ import { MOBILE_TASK_COPY } from "./mobileCopy";
 import { MobileDraftStartModelSelect } from "./MobileDraftStartModelSelect";
 import { MobileTaskFrame } from "./MobileTaskFrame";
 import { MobileTaskSections, PhoneTaskReview, Section } from "./MobileTaskSections";
+import { MobileTaskSummary } from "./MobileTaskSummary";
 import { useMobileRefineChat } from "./useMobileRefineChat";
 
 function taskBackLineId(
@@ -317,7 +318,7 @@ function LoadedMobileTask({
             {MOBILE_TASK_COPY.noRefinementSession}
           </p>
         ) : null}
-        {review(true)}
+        <MobileTaskSummary {...{ fixture, pullRequests, artifacts }} review={review(true)} />
         <Section title={MOBILE_TASK_COPY.description}>
           {fixture.descriptionText?.trim() ? (
             <MarkdownContent content={fixture.descriptionText} variant="workspace" organizationId={organizationId} />

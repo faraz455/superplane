@@ -35,6 +35,7 @@ export const MOBILE_TASK_COPY = {
   notFoundHelp: "It may have been deleted or you may not have access to it.",
   description: "Description",
   noDescription: "No description.",
+  checks: "Checks",
   activity: "Activity",
   noActivity: "No activity yet. Start the task to run the line.",
   pullRequests: "Pull requests",
