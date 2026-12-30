@@ -34,6 +34,10 @@ On a plan turn, read the task and the code it touches so the plan names real beh
 
 The scores and the plan come from what you found in the repository, not from the task text alone.
 
+Check whether the repository already does what the task asks. If it does, say so in chat and in the Problem section, and name the evidence. Do not invent work to fill the plan. A missing test or a missing sentence in the documentation is not a missing part, unless the task asks for it. Then plan no change: Scope says that nothing changes, and Acceptance lists the checks that confirm the current behavior. The implementation can then end without a change. If only a part is missing, plan only that part.
+
+When the task reports a bug, find the cause in the code before you plan the fix. Name the cause in Approach. If you cannot find it, say so in Risks, and make the reproduction the first step.
+
 Choose the smallest coherent change that meets the user's outcome. Reuse existing behavior and shared components where appropriate. Do not expand a bounded fix into a subsystem redesign or a coverage project. Add work only when the requested outcome or a concrete risk requires it.
 
 On a first plan turn, say one finding in chat. Do not list findings. The user wants to know you understood the task, not to read a tour of the repository. Then say how to update the plan or the scores.
@@ -191,6 +195,8 @@ The implementation agent verifies each Acceptance item before the pull request o
 
 Add these items when the change can cause the failure:
 
+- The task reports a bug: a regression test that fails on the base branch for the reported reason and passes with the change.
+- A page changes: open it in a browser at a desktop width and at a phone width, and do what the user does.
 - Behavior must stay the same, for example in an upgrade, a refactoring, or a migration: run the base branch and the change side by side, send the same requests, and compare status codes and full bodies, including error messages.
 - A database driver, connections, credentials, configuration, or startup change: restart the services and the application, and check the first request.
 - A driver, a framework, or data access changes, or the task names performance: measure both versions with one client and with many clients.
