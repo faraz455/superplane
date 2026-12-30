@@ -104,11 +104,24 @@ export function WorkOrdersFilteredEmptyState({ onClearFilters }: WorkOrdersFilte
   );
 }
 
-/** One line above the board. The columns stay, because their automations are still useful. */
-export function BoardNoMatchNotice({ onShowAll }: { onShowAll: () => void }) {
+export interface BoardLoadMore {
+  isLoading: boolean;
+  onLoadMore: () => void;
+}
+
+/**
+ * One line above the board. The columns stay, because their automations are still useful.
+ * The search reads only the loaded tasks, so the line must not say "no tasks" while more tasks exist.
+ */
+export function BoardNoMatchNotice({ onShowAll, loadMore }: { onShowAll: () => void; loadMore?: BoardLoadMore }) {
   return (
     <div className="flex items-center gap-2 text-[12px] text-muted-foreground" data-testid="board-no-match-notice">
-      <span>No tasks match the current filter.</span>
+      <span>{loadMore ? "No match in the loaded tasks. More tasks exist." : "No tasks match the current filter."}</span>
+      {loadMore ? (
+        <Button type="button" variant="outline" size="sm" disabled={loadMore.isLoading} onClick={loadMore.onLoadMore}>
+          {loadMore.isLoading ? "Loading more tasks" : "Load more tasks"}
+        </Button>
+      ) : null}
       <Button type="button" variant="outline" size="sm" onClick={onShowAll}>
         Show all tasks
       </Button>

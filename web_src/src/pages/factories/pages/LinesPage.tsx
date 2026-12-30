@@ -23,6 +23,7 @@ import {
   useDeleteFactoryAutomation,
   useFactoryAutomations,
   useFactoryBoardWorkOrders,
+  type FactoryBoardColumnPage,
   type FactoryBoardWorkOrdersOptions,
   useUpdateFactoryLine,
   useWorkOrder,
@@ -190,7 +191,7 @@ import type { WorkOrderListState } from "../lib/useWorkOrderListState";
 import { useWorkspaceWorkOrderListState } from "@/hooks/useWorkspaceWorkOrderListState";
 import { useWorkOrdersHeaderShortcuts } from "../lib/useWorkOrdersHeaderShortcuts";
 import { buildAssigneeFilterOptions, buildSourceFilterOptions } from "../lib/workOrderFilterOptions";
-import { BoardNoMatchNotice } from "../workOrders/WorkOrdersEmptyStates";
+import { BoardNoMatchNotice, type BoardLoadMore } from "../workOrders/WorkOrdersEmptyStates";
 import { FilterChips } from "../workOrders/header/FilterChips";
 import { FilterMenu } from "../workOrders/header/FilterMenu";
 import { ScopePills, type ScopePillOption } from "../workOrders/header/ScopePills";
@@ -955,6 +956,7 @@ export function LinesPage() {
               noMatch={
                 listState.hasActiveFilters && !workOrdersLoading && !isPlaceholderData && visibleWorkOrders.length === 0
               }
+              noMatchLoadMore={boardLoadMore([backlogPage, openPage, donePage])}
               hostedCreditHeaderKicker={hostedCreditHeaderKicker}
               nextStepsRestore={
                 nextStepsCollapsed && nextStepBanner ? (
@@ -1109,6 +1111,20 @@ export function LinesPage() {
   );
 }
 
+/** Loads the next page of each column that has one. Undefined when all tasks are loaded. */
+function boardLoadMore(
+  pages: Pick<FactoryBoardColumnPage, "hasNextPage" | "isFetching" | "fetchNextPage">[],
+): BoardLoadMore | undefined {
+  const withMore = pages.filter((page) => page.hasNextPage);
+  if (withMore.length === 0) {
+    return undefined;
+  }
+  return {
+    isLoading: withMore.some((page) => page.isFetching),
+    onLoadMore: () => withMore.forEach((page) => page.fetchNextPage()),
+  };
+}
+
 function LineDetailHeader({
   organizationId,
   routeSegment,
@@ -1116,6 +1132,7 @@ function LineDetailHeader({
   factory,
   state,
   noMatch,
+  noMatchLoadMore,
   hostedCreditHeaderKicker,
   nextStepsRestore,
   intakes,
@@ -1132,6 +1149,7 @@ function LineDetailHeader({
   factory: FactoriesFactory | null;
   state: WorkOrderListState;
   noMatch: boolean;
+  noMatchLoadMore?: BoardLoadMore;
   hostedCreditHeaderKicker?: ReactNode;
   nextStepsRestore?: ReactNode;
   intakes: FactoriesFactoryIntake[];
@@ -1241,7 +1259,7 @@ function LineDetailHeader({
                   showPullRequestMerge={showPullRequestMerge}
                 />
               ) : null}
-              {noMatch ? <BoardNoMatchNotice onShowAll={state.resetView} /> : null}
+              {noMatch ? <BoardNoMatchNotice onShowAll={state.resetView} loadMore={noMatchLoadMore} /> : null}
             </>
           ) : undefined
         }

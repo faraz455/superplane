@@ -58,13 +58,14 @@ function renderLinesBoard(
 
 const idleBoardPage = () => ({ hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn() });
 const useFactoryWorkOrders = vi.fn(() => ({ data: [] as FactoriesWorkOrder[] }));
-const useFactoryBoardWorkOrders = vi.fn(() => ({
+const useLoadedBoard = () => ({
   workOrders: useFactoryWorkOrders().data ?? [],
   isLoading: false,
   backlog: idleBoardPage(),
   open: idleBoardPage(),
   done: idleBoardPage(),
-}));
+});
+const useFactoryBoardWorkOrders = vi.fn(useLoadedBoard);
 const useFactoryAutomations = vi.fn(() => ({ data: [] as FactoryAutomation[] }));
 const useFactoryIntakes = vi.fn(() => ({ data: [] as FactoriesFactoryIntake[] }));
 const searchFactoryIntakeItems = vi.fn(() => ({
@@ -218,6 +219,7 @@ describe("LinesPage backlog create", () => {
   beforeEach(() => {
     window.localStorage.clear();
     useFactoryWorkOrders.mockReturnValue({ data: [] });
+    useFactoryBoardWorkOrders.mockReset().mockImplementation(useLoadedBoard);
     useFactoryAutomations.mockReturnValue({ data: [] });
     useFactoryIntakes.mockReturnValue({ data: [] });
     searchFactoryIntakeItems.mockReturnValue({ data: [], isLoading: false, isError: false });
@@ -256,6 +258,28 @@ describe("LinesPage backlog create", () => {
 
     expect(screen.getByTestId(cardId)).toBeInTheDocument();
     expect(screen.queryByTestId("board-no-match-notice")).not.toBeInTheDocument();
+  });
+
+  it("offers more tasks when no loaded task matches", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(`sp:work-orders:scope:${PRIMARY_FACTORY_ID}`, "unassigned");
+    const board = {
+      workOrders: [{ ...DRAFT_WORK_ORDER, assignees: [{ id: "user-1", name: "Ada" }] }],
+      isLoading: false,
+      backlog: { ...idleBoardPage(), hasNextPage: true },
+      open: idleBoardPage(),
+      done: { ...idleBoardPage(), hasNextPage: true },
+    };
+    useFactoryBoardWorkOrders.mockReturnValue(board);
+    renderLinesBoard();
+    const notice = screen.getByTestId("board-no-match-notice");
+    expect(notice).toHaveTextContent("No match in the loaded tasks. More tasks exist.");
+
+    await user.click(within(notice).getByRole("button", { name: "Load more tasks" }));
+
+    expect(board.backlog.fetchNextPage).toHaveBeenCalled();
+    expect(board.done.fetchNextPage).toHaveBeenCalled();
+    expect(board.open.fetchNextPage).not.toHaveBeenCalled();
   });
 
   it.each([
