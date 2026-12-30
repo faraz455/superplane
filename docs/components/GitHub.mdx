@@ -5669,6 +5669,7 @@ Each output includes the repository, SHA, all observed checks, selected checks, 
 - The component listens for check_run, check_suite, and status webhooks
 - A five-minute poll runs only when a webhook does not arrive
 - Unknown non-terminal conclusions stay pending
+- The step fails when GitHub refuses the request several times, or cannot be reached after the timeout
 
 ### Example Output
 

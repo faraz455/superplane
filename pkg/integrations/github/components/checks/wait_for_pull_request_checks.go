@@ -30,6 +30,11 @@ const (
 	waitChecksDefaultTimeoutSeconds = 3600
 	waitChecksPollInterval          = 5 * time.Minute
 	waitChecksWebhookDelay          = time.Second
+
+	// A failed lookup runs again after 5, 10, 20 and 40 seconds. Then it can
+	// be final.
+	waitChecksLookupDelay  = 5 * time.Second
+	waitChecksFinalLookups = 5
 )
 
 type WaitForPullRequestChecks struct{}
@@ -53,6 +58,8 @@ type WaitForPullRequestChecksMetadata struct {
 	Checks         []PullRequestCheck `json:"checks" mapstructure:"checks"`
 	SelectedChecks []PullRequestCheck `json:"selectedChecks" mapstructure:"selectedChecks"`
 	FailedChecks   []PullRequestCheck `json:"failedChecks" mapstructure:"failedChecks"`
+	// FailedLookups counts the GitHub requests that failed in a row.
+	FailedLookups int `json:"failedLookups,omitempty" mapstructure:"failedLookups"`
 }
 
 type WaitForPullRequestChecksOutput struct {
@@ -107,7 +114,8 @@ Each output includes the repository, SHA, all observed checks, selected checks, 
 
 - The component listens for check_run, check_suite, and status webhooks
 - A five-minute poll runs only when a webhook does not arrive
-- Unknown non-terminal conclusions stay pending`
+- Unknown non-terminal conclusions stay pending
+- The step fails when GitHub refuses the request several times, or cannot be reached after the timeout`
 }
 
 func (c *WaitForPullRequestChecks) Icon() string {
@@ -362,8 +370,9 @@ func evaluateWaitForPullRequestChecks(ctx waitChecksRuntime, now time.Time) erro
 
 	checkRuns, combined, err := fetchPullRequestCheckSources(client, ctx.Configuration.Repository, ctx.Configuration.Ref)
 	if err != nil {
-		return err
+		return retryWaitChecksLookup(ctx, metadata, now, err)
 	}
+	metadata.FailedLookups = 0
 
 	checks := normalizePullRequestChecks(checkRuns, combined)
 	sha := resolvedWaitChecksSHA(ctx.Configuration.Ref, checkRuns, combined)
@@ -423,6 +432,41 @@ func evaluateWaitForPullRequestChecks(ctx waitChecksRuntime, now time.Time) erro
 			CompletedAt:    completedAt,
 		},
 	})
+}
+
+// retryWaitChecksLookup looks again later after GitHub did not answer. It fails
+// the step after some attempts when another one cannot help: GitHub refuses the
+// request, or the wait is over. The attempts give a computer that wakes up the
+// time to connect.
+func retryWaitChecksLookup(ctx waitChecksRuntime, metadata WaitForPullRequestChecksMetadata, now time.Time, lookupErr error) error {
+	metadata.FailedLookups++
+	if err := ctx.Metadata.Set(metadata); err != nil {
+		return err
+	}
+	if ctx.Logger != nil {
+		ctx.Logger.WithError(lookupErr).Warnf("Failed to read pull request checks, attempt %d", metadata.FailedLookups)
+	}
+
+	final := !now.Before(metadata.TimeoutAt) || isRefusedWaitChecksLookup(lookupErr)
+	if final && metadata.FailedLookups >= waitChecksFinalLookups {
+		return ctx.ExecutionState.Fail("error", fmt.Sprintf("Could not read the pull request checks from GitHub: %v", lookupErr))
+	}
+
+	delay := waitChecksPollInterval
+	if metadata.FailedLookups < waitChecksFinalLookups {
+		delay = waitChecksLookupDelay << (metadata.FailedLookups - 1)
+	}
+	return ctx.Requests.ScheduleActionCall(waitChecksEvaluateHook, map[string]any{}, delay)
+}
+
+// isRefusedWaitChecksLookup is false for a rate limit, which ends by itself.
+func isRefusedWaitChecksLookup(err error) bool {
+	switch common.StatusCode(err) {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusGone, http.StatusUnprocessableEntity:
+		return true
+	default:
+		return false
+	}
 }
 
 func fetchPullRequestCheckSources(client *common.Client, repository, ref string) (*github.ListCheckRunsResults, *github.CombinedStatus, error) {

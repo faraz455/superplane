@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -471,6 +472,86 @@ func Test__WaitForPullRequestChecks__HandleHook(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, waitChecksPassedChannel, executionState.Channel)
 	})
+}
+
+func Test__WaitForPullRequestChecks__FailedLookups(t *testing.T) {
+	sha := "d6f3c8a2e8b7f0a9c0a1f67f0c5d7b2a1d9e3f44"
+	now := time.Now()
+
+	tests := map[string]struct {
+		response      func() (*http.Response, error)
+		failedLookups int
+		timeoutAt     time.Time
+		delay         time.Duration
+		failed        bool
+	}{
+		"retries a network error soon": {
+			response: noNetwork, timeoutAt: now.Add(time.Hour), delay: 5 * time.Second,
+		},
+		"waits longer after each error": {
+			response: noNetwork, failedLookups: 3, timeoutAt: now.Add(time.Hour), delay: 40 * time.Second,
+		},
+		"polls while the network is down before the timeout": {
+			response: noNetwork, failedLookups: 9, timeoutAt: now.Add(time.Hour), delay: waitChecksPollInterval,
+		},
+		"gives a computer that wakes up time to connect": {
+			response: noNetwork, timeoutAt: now.Add(-time.Hour), delay: 5 * time.Second,
+		},
+		"fails when the network stays down after the timeout": {
+			response: noNetwork, failedLookups: 4, timeoutAt: now.Add(-time.Hour), failed: true,
+		},
+		"tries again after GitHub refused once": {
+			response: gitHubStatus(http.StatusForbidden), timeoutAt: now.Add(time.Hour), delay: 5 * time.Second,
+		},
+		"fails when GitHub keeps refusing": {
+			response: gitHubStatus(http.StatusForbidden), failedLookups: 4, timeoutAt: now.Add(time.Hour), failed: true,
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			executionState := &contexts.ExecutionStateContext{}
+			requests := &contexts.RequestContext{}
+			metadata := &contexts.MetadataContext{Metadata: persistWaitChecksMetadata(t, WaitForPullRequestChecksMetadata{
+				Repository: "hello", SHA: sha, StartedAt: now, LastChangeAt: now,
+				TimeoutAt: test.timeoutAt, FailedLookups: test.failedLookups,
+			})}
+
+			err := (&WaitForPullRequestChecks{}).HandleHook(core.ActionHookContext{
+				Name:           waitChecksEvaluateHook,
+				Configuration:  WaitForPullRequestChecksConfiguration{Repository: "hello", Ref: sha, CheckNames: []string{"DCO"}},
+				HTTP:           httpFunc(test.response),
+				Integration:    mocks.IntegrationContextForNewSetupFlow(),
+				ExecutionState: executionState,
+				Metadata:       metadata,
+				Requests:       requests,
+				Logger:         logrus.NewEntry(logrus.New()),
+			})
+
+			require.NoError(t, err)
+			assert.Equal(t, test.delay, requests.Duration)
+			assert.Equal(t, test.failed, executionState.Finished)
+			assert.Empty(t, executionState.Channel)
+			if test.failed {
+				assert.Equal(t, "error", executionState.FailureReason)
+				assert.Contains(t, executionState.FailureMessage, "Could not read the pull request checks from GitHub")
+			}
+			saved, err := decodeWaitChecksMetadata(metadata.Metadata)
+			require.NoError(t, err)
+			assert.Equal(t, test.failedLookups+1, saved.FailedLookups)
+		})
+	}
+}
+
+type httpFunc func() (*http.Response, error)
+
+func (f httpFunc) Do(*http.Request) (*http.Response, error) { return f() }
+
+func noNetwork() (*http.Response, error) { return nil, errors.New("no network") }
+
+func gitHubStatus(status int) func() (*http.Response, error) {
+	return func() (*http.Response, error) {
+		return mocks.GitHubResponse(status, `{"message": "refused"}`), nil
+	}
 }
 
 func Test__DecodeWaitChecksMetadata(t *testing.T) {
