@@ -169,10 +169,13 @@ spec:
               3 means the change follows some practices and breaks one that applies.
               2 means the change breaks a practice that applies.
               1 means the change breaks more than one practice that applies.
-              If no performance practice applies, report the check with 5.
+              Then read the verification report of the task. Call the get_artifact tool with key verification.
+              A measured slowdown that the task does not accept means 2 or less.
+              If the change replaces a driver, a framework, or data access code, and the report has no measurement of both versions, use 3 or less.
+              If no performance practice applies and the change cannot affect performance, report the check with 5.
               summary is one sentence.
-              Name the practice and say whether the change follows it or breaks it.
-              If no practice applies, say that no performance practice in this repository applies.
+              Name the practice and say whether the change follows it or breaks it. If a measurement decides the score, name the measurement.
+              If no practice applies and no measurement decides the score, say that no performance practice in this repository applies.
               Do not skip the check. Do not repeat the score. Do not write a second sentence.
           - name: Security
             type: prompt
@@ -242,6 +245,11 @@ spec:
               Compare the diff with the task title and the task description.
               Review the changed code, callers, and relevant tests for plausible failures. Check whether the code or tests address each plausible failure.
               The pull request description and passing checks alone do not establish correctness.
+              Read the verification report of the task. Call the get_artifact tool with key verification. It lists each requirement, the check, and the result.
+              Compare the report with the task. A requirement that the report does not name is not verified.
+              A failed requirement means 2 or less. A requirement with a material risk that is not verified means 3 or less.
+              If the report is missing, or if it names an older commit and later commits change behavior, treat the affected requirements as not verified.
+              Do not accept a result only because the report says passed. The check must be able to find the failure.
               Match the review to the risk. Style preferences and unsupported speculation do not affect the score.
               Use 4 or 5 only when the implementation appears correct and no material concern remains.
               5 means the change does what the task asks.
