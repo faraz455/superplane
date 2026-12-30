@@ -212,6 +212,8 @@ func requireVerificationBeforePullRequest(t *testing.T, agent *yaml.Node) {
 	assert.Contains(t, prompt, "task().spec")
 	assert.Contains(t, prompt, "test-service restart")
 	assert.Contains(t, prompt, "report_verification")
+	assert.Contains(t, prompt, "A failure that the base branch also has is not a failed requirement")
+	assert.Contains(t, prompt, "A check that you did not try is open work")
 	assert.NotContains(t, prompt, "open_pull_request")
 	assert.Contains(t, implementationStep(t, agent, "Check verification")["command"], "superplane task verification check || exit 1")
 }

@@ -70,7 +70,7 @@ test("report_verification publishes a report and a check", async () => {
     [
       PASSED,
       { requirement: "No slowdown", check: "Load | 40 users", result: "failed", evidence: "2200 instead of\n3900 req/s", reason: "The new driver causes it." },
-      { requirement: "Works on Windows", check: "None", result: "not_verified", evidence: "Not run", reason: "The runner has Linux." },
+      { requirement: "Works on Windows", check: "None", result: "not_verified", evidence: "Not run", reason: "The runner has Linux.", attempt: "uname: Linux" },
     ],
     env,
   );
@@ -81,7 +81,7 @@ test("report_verification publishes a report and a check", async () => {
   assert.equal(markdown.body.key, "verification");
   const rows = markdown.body.body.split("\n").filter((line) => line.startsWith("| ") && !line.includes("---"));
   assert.match(rows[1], /^\| No slowdown \| ❌ Failed \| Load \\\| 40 users \| 2200 instead of<br>3900 req\/s<br>The new driver causes it\. \|$/);
-  assert.match(rows[2], /Works on Windows .* Not verified/);
+  assert.match(rows[2], /Works on Windows .* Not verified .*<br>Tried: uname: Linux/);
   assert.match(rows[3], /All endpoints work .* Passed/);
   assert.match(markdown.body.body, new RegExp(`- repo: ${head}`));
   assert.match(markdown.body.body, /- context\/acme\/api: [0-9a-f]{40}/);
@@ -92,7 +92,7 @@ test("report_verification publishes a report and a check", async () => {
 
 test("the level shows the worst result", async () => {
   const { env } = workspace();
-  const unverified = { ...PASSED, result: "not_verified", reason: "No access." };
+  const unverified = { ...PASSED, result: "not_verified", reason: "No access.", attempt: "curl: HTTP 403" };
 
   assert.equal((await report([PASSED], env)).requests[1].body.checks[0].level, "positive");
   assert.equal((await report([PASSED, unverified], env)).requests[1].body.checks[0].level, "caution");
@@ -107,6 +107,7 @@ test("report_verification rejects an incomplete report before it publishes", asy
     [[{ ...PASSED, evidence: " " }], /results\[0\]\.evidence is required/],
     [[PASSED, { ...PASSED, check: "" }], /results\[1\]\.check is required/],
     [[{ ...PASSED, result: "not_verified" }], /results\[0\]\.reason is required/],
+    [[{ ...PASSED, result: "not_verified", reason: "No MySQL." }], /results\[0\]\.attempt is required.*run it now/],
   ];
   for (const [results, error] of cases) await assert.rejects(report(results, env), error);
 

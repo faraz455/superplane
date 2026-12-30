@@ -45,9 +45,15 @@ function normalizeItem(raw, index) {
     result,
     evidence: requiredText(raw.evidence, `${label}.evidence`),
     reason: optionalText(raw.reason, `${label}.reason`),
+    attempt: optionalText(raw.attempt, `${label}.attempt`),
   };
   if (result === "not_verified" && !item.reason) {
-    throw new Error(`${label}.reason is required. Name what you tried and why the check could not run.`);
+    throw new Error(`${label}.reason is required. Say why the check could not run.`);
+  }
+  if (result === "not_verified" && !item.attempt) {
+    throw new Error(
+      `${label}.attempt is required. Give the command that you ran for this check and its error. If you did not try the check, run it now. test-service starts a real mysql, postgres, or redis.`,
+    );
   }
   return item;
 }
@@ -109,7 +115,7 @@ function markdown(results, repositories) {
   const order = ["failed", "not_verified", "passed"];
   const sorted = [...results].sort((a, b) => order.indexOf(a.result) - order.indexOf(b.result));
   const rows = sorted.map((item) => {
-    const evidence = item.reason ? `${item.evidence}\n${item.reason}` : item.evidence;
+    const evidence = [item.evidence, item.reason, item.attempt && `Tried: ${item.attempt}`].filter(Boolean).join("\n");
     return `| ${cell(item.requirement)} | ${RESULT_LABELS[item.result]} | ${cell(item.check)} | ${cell(evidence)} |`;
   });
   const commits = Object.entries(repositories).map(([directory, state]) => `- ${directory}: ${state.commit}`);
@@ -209,7 +215,11 @@ const REPORT_VERIFICATION = {
               reason: {
                 type: "string",
                 description:
-                  "Required for not_verified: what you tried and why it could not run. For failed: why this task cannot fix the cause.",
+                  "Required for not_verified: why the check could not run. For failed: why this task cannot fix the cause.",
+              },
+              attempt: {
+                type: "string",
+                description: "Required for not_verified: the command that you ran for this check and its error.",
               },
             },
             required: ["requirement", "check", "result", "evidence"],

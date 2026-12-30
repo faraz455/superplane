@@ -114,7 +114,7 @@ func TestGlobalRunnerToolsOverStdio(t *testing.T) {
 
 	verified := mcp.call("report_verification", map[string]any{"results": []map[string]any{
 		{"requirement": "Login works", "check": "Restarted MySQL and logged in", "result": "passed", "evidence": "HTTP 200"},
-		{"requirement": "No slowdown", "check": "Load test", "result": "not_verified", "evidence": "Not run", "reason": "No load tool."},
+		{"requirement": "No slowdown", "check": "Load test", "result": "not_verified", "evidence": "Not run", "reason": "No load tool.", "attempt": "autocannon: not found"},
 	}})
 	assert.Equal(t, "1 of 2 requirements passed, 1 not verified.", verified["summary"])
 	verification := mcp.call("get_artifact", map[string]any{"key": "verification"})
