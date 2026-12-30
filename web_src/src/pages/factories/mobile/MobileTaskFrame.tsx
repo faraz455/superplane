@@ -9,11 +9,14 @@ export function MobileTaskFrame({
   onBack,
   backDisabled = false,
   scroll = true,
+  actions,
   children,
 }: {
   onBack: () => void;
   backDisabled?: boolean;
   scroll?: boolean;
+  /** Task actions at the end of the top bar. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -31,6 +34,7 @@ export function MobileTaskFrame({
           <ArrowLeft className="size-4" aria-hidden />
           {MOBILE_TASK_COPY.back}
         </Button>
+        {actions ? <div className="ml-auto flex items-center gap-1 [&_button]:size-10">{actions}</div> : null}
       </div>
       <div
         className={cn(

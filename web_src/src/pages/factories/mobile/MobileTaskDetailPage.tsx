@@ -29,6 +29,7 @@ import { SPLIT_RUN_ANALYZING_NOTE } from "../pages/work-order-split-run/splitRun
 import { ANALYSIS_PLANNING_COPY } from "../pages/work-order-split-run/useAnalysisPlanningSession";
 import { PlanningFailureAlert } from "../pages/work-order-split-run/PlanningFailureAlert";
 import type { IntentAnalysisChat } from "../pages/work-order-split-run/intentAnalysisChat";
+import { PopupHeaderActions } from "../pages/work-order-split-run/PopupHeaderActions";
 import { PlanningConversation } from "../pages/work-order-split-run/PlanningConversation";
 import { WorkOrderSplitRunOverview } from "../pages/work-order-split-run/WorkOrderSplitRunOverview";
 import { useDraftStartModels } from "@/hooks/useDraftStartDefaults";
@@ -281,9 +282,12 @@ function LoadedMobileTask({
       lineName: fixture.lineName,
       stepIndex: phase.stepIndex ?? undefined,
     });
+  const taskActions = (
+    <PopupHeaderActions onArchive={model.onArchive} archiveBusy={model.actionBusy} pullRequests={pullRequests} />
+  );
   if (refine.chat) {
     return (
-      <MobileTaskFrame onBack={onBack} backDisabled={backDisabled} scroll={false}>
+      <MobileTaskFrame onBack={onBack} backDisabled={backDisabled} scroll={false} actions={taskActions}>
         {model.columnAppRunQueries}
         <MobileRefineBody
           order={order}
@@ -303,7 +307,7 @@ function LoadedMobileTask({
   }
 
   return (
-    <MobileTaskFrame onBack={onBack} backDisabled={backDisabled}>
+    <MobileTaskFrame onBack={onBack} backDisabled={backDisabled} actions={taskActions}>
       {model.columnAppRunQueries}
       <article className="flex flex-col gap-5 px-4 pt-3 pb-8" data-testid="mobile-task-detail">
         <MobileTaskHeader order={order} model={model} />

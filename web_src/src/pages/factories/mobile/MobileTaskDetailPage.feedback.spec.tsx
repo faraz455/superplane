@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
 
@@ -28,8 +29,9 @@ const useWorkOrder = vi.fn((): { data: FactoriesWorkOrder | undefined; isLoading
   isError: false,
 }));
 
-const { artifacts, findPlanningSession, liveCanvas } = vi.hoisted(() => ({
+const { artifacts, closeTask, findPlanningSession, liveCanvas } = vi.hoisted(() => ({
   artifacts: { current: [] as FactoriesWorkOrderArtifact[] },
+  closeTask: vi.fn(),
   findPlanningSession: vi.fn(),
   liveCanvas: { current: undefined as unknown },
 }));
@@ -54,7 +56,7 @@ vi.mock("@/hooks/useFactoryData", () => ({
   useWorkOrderArtifacts: () => ({ data: artifacts.current }),
   useFactoryAutomations: () => ({ data: [] }),
   useWorkOrderEvents: () => ({ data: { pages: [] } }),
-  useCloseWorkOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCloseWorkOrder: () => ({ mutateAsync: closeTask, isPending: false }),
   useDispatchWorkOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateWorkOrderStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
@@ -163,6 +165,23 @@ describe("MobileTaskDetailPage stored phase log", () => {
     const activity = await screen.findByTestId("mobile-task-activity");
     expect(within(activity).getByText("Implementation")).toBeInTheDocument();
     expect(screen.queryByText("Implement From Task Description")).not.toBeInTheDocument();
+  });
+});
+
+describe("MobileTaskDetailPage archive", () => {
+  it("asks before it archives the task and then goes back to the board", async () => {
+    findPlanningSession.mockResolvedValue(null);
+    liveCanvas.current = undefined;
+    closeTask.mockResolvedValue({});
+    const user = userEvent.setup();
+    renderRunningTask();
+
+    await user.click(screen.getByRole("button", { name: "Archive" }));
+    expect(closeTask).not.toHaveBeenCalled();
+    await user.click(within(screen.getByTestId("close-task-confirm")).getByRole("button", { name: /Archive/ }));
+
+    await waitFor(() => expect(screen.queryByTestId("mobile-task-page")).not.toBeInTheDocument());
+    expect(closeTask.mock.lastCall?.[0]).toMatchObject({ orderId: RUNNING_WORK_ORDER.id });
   });
 });
 
