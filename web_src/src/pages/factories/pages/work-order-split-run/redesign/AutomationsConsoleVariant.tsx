@@ -68,6 +68,8 @@ type AutomationsConsoleVariantProps = {
   canEditDescription?: boolean;
   descriptionBusy?: boolean;
   onDescriptionSave?: (next: string) => void | Promise<void>;
+  /** Read-only planning chat, shown under the description in the Intake event. */
+  planningConversation?: ReactNode;
   owner?: SplitRunFixture["owner"];
   assigneeIds?: string[];
   canEditOwner?: boolean;
@@ -102,6 +104,7 @@ export function AutomationsConsoleVariant({
   canEditDescription = false,
   descriptionBusy = false,
   onDescriptionSave,
+  planningConversation,
   owner,
   assigneeIds,
   canEditOwner = false,
@@ -145,6 +148,7 @@ export function AutomationsConsoleVariant({
         canEditDescription={canEditDescription}
         descriptionBusy={descriptionBusy}
         onDescriptionSave={onDescriptionSave}
+        planningConversation={planningConversation}
         files={files}
         organizationId={organizationId}
         factoryId={factoryId}
@@ -238,6 +242,7 @@ function ConsoleTimeline({
   canEditDescription,
   descriptionBusy,
   onDescriptionSave,
+  planningConversation,
   files,
   organizationId,
   factoryId,
@@ -261,6 +266,7 @@ function ConsoleTimeline({
   canEditDescription: boolean;
   descriptionBusy: boolean;
   onDescriptionSave?: (next: string) => void | Promise<void>;
+  planningConversation?: ReactNode;
   files?: FilesFile[];
   organizationId?: string;
   factoryId?: string;
@@ -288,6 +294,7 @@ function ConsoleTimeline({
             organizationId={organizationId}
             factoryId={factoryId}
             orderId={orderId}
+            planningConversation={planningConversation}
           />
         ) : null}
         {columns.map((column, index) => (

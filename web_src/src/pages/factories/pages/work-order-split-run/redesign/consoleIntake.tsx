@@ -43,6 +43,7 @@ export function IntakeTimelineEvent({
   organizationId,
   factoryId,
   orderId,
+  planningConversation,
 }: {
   source?: SplitRunSource;
   description?: string;
@@ -53,6 +54,7 @@ export function IntakeTimelineEvent({
   organizationId?: string;
   factoryId?: string;
   orderId?: string;
+  planningConversation?: ReactNode;
 }) {
   const layout = STAGE_COLUMN_LAYOUT;
   return (
@@ -62,7 +64,7 @@ export function IntakeTimelineEvent({
         <IntakeCompletedIndicator />
         <TimelineTitle className={layout.title}>Intake</TimelineTitle>
       </TimelineHeader>
-      <TimelineContent className={cn("text-foreground", layout.content)}>
+      <TimelineContent className={cn("flex flex-col gap-3 text-foreground", layout.content)}>
         <IntakeTaskDescription
           description={description}
           canEdit={canEdit}
@@ -74,6 +76,7 @@ export function IntakeTimelineEvent({
           factoryId={factoryId}
           orderId={orderId}
         />
+        {planningConversation}
       </TimelineContent>
     </TimelineItem>
   );

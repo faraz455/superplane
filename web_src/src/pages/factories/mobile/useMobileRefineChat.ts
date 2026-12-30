@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { analysisFirstResultDelivered } from "../lib/analysisOutcome";
 import { latestBacklogAnalysisRun, type BacklogAnalysisRun } from "../lib/backlogAnalysis";
+import type { CreateWithAgentView } from "../pages/createWithAgentTypes";
 import { factoryPlanningEnabled } from "../pages/planningSettingsModel";
 import { draftStripAnalysis } from "../pages/work-order-split-run/draftStripAnalysis";
 import { useBacklogPlanningRunRefresh } from "../pages/work-order-split-run/useBacklogPlanningRunRefresh";
@@ -18,12 +19,14 @@ export type MobileRefineChat = {
   loadFailed: boolean;
   /** Lookup succeeded, but this draft has no planning session. */
   sessionMissing: boolean;
+  /** Stored planning session. A task that left planning shows it to read only. */
+  view: CreateWithAgentView;
 };
 
 /**
  * Planning session for the phone task page. It uses the same session hook
  * and draft chat fields as the desktop popup. Only a draft with Planning on
- * loads a session.
+ * can chat. A task that left planning loads its session to read only.
  */
 export function useMobileRefineChat({
   organizationId,
@@ -48,13 +51,14 @@ export function useMobileRefineChat({
   canUpdate: boolean;
   modelSelect?: ReactNode;
 }): MobileRefineChat {
-  const refines = factoryPlanningEnabled(factory) && fixture.footer.kind === "draft";
+  const isDraft = fixture.footer.kind === "draft";
+  const refines = factoryPlanningEnabled(factory) && isDraft;
   const fileUpload = useWorkOrderFileUpload({ organizationId, factoryId, orderId });
   const analysis = useAnalysisPlanningSession({
     organizationId,
     factoryId,
     workOrderId: orderId,
-    enabled: refines && Boolean(organizationId && factoryId && orderId),
+    enabled: (refines || !isDraft) && Boolean(organizationId && factoryId && orderId),
     canUpdate,
     refinementCanStart: refines,
     isUploading: fileUpload.isUploading,
@@ -71,10 +75,10 @@ export function useMobileRefineChat({
   });
   const planningFailure = useCurrentPlanningRunFailure(analysis.run, analysisRuns);
   if (!refines) {
-    return { loadFailed: false, sessionMissing: false };
+    return { loadFailed: Boolean(analysis.queryError), sessionMissing: false, view: analysis.view };
   }
   if (!analysis.showChat && !analysis.queryError) {
-    return { loadFailed: false, sessionMissing: !analysis.isLoading };
+    return { loadFailed: false, sessionMissing: !analysis.isLoading, view: analysis.view };
   }
   return {
     chat: draftStripAnalysis(
@@ -91,5 +95,6 @@ export function useMobileRefineChat({
     ),
     loadFailed: Boolean(analysis.queryError),
     sessionMissing: false,
+    view: analysis.view,
   };
 }

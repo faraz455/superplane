@@ -1,7 +1,6 @@
 import { FactoryTaskScope } from "../FactoryTaskScope";
 import { TaskLabels } from "../TaskLabels";
 import type { FactoriesFactoryPullRequest, FactoriesWorkOrder, FactoriesWorkOrderArtifact } from "@/api-client";
-import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/contexts/usePermissions";
 import { useFactoryBacklogAnalysis } from "@/hooks/useBacklogAnalysisRuns";
 import { useFactoryAutomations, useWorkOrder, useWorkOrderArtifacts } from "@/hooks/useFactoryData";
@@ -11,7 +10,6 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 import { useWorkOrderCardActions } from "@/hooks/useWorkOrderCardActions";
 import { cn } from "@/lib/utils";
 import { MarkdownContent } from "@/pages/app/Markdown";
-import { ArrowLeft } from "lucide-react";
 import { type ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 
@@ -31,6 +29,7 @@ import { SPLIT_RUN_ANALYZING_NOTE } from "../pages/work-order-split-run/splitRun
 import { ANALYSIS_PLANNING_COPY } from "../pages/work-order-split-run/useAnalysisPlanningSession";
 import { PlanningFailureAlert } from "../pages/work-order-split-run/PlanningFailureAlert";
 import type { IntentAnalysisChat } from "../pages/work-order-split-run/intentAnalysisChat";
+import { PlanningConversation } from "../pages/work-order-split-run/PlanningConversation";
 import { WorkOrderSplitRunOverview } from "../pages/work-order-split-run/WorkOrderSplitRunOverview";
 import { useDraftStartModels } from "@/hooks/useDraftStartDefaults";
 import { factoryPlanningEnabled } from "../pages/planningSettingsModel";
@@ -48,6 +47,7 @@ import { useColumnAppCheckRuns } from "../pages/work-order-split-run/useColumnAp
 import { useWorkOrderPRFeedbackLog } from "../pages/useWorkOrderPRFeedbackRunHref";
 import { MOBILE_TASK_COPY } from "./mobileCopy";
 import { MobileDraftStartModelSelect } from "./MobileDraftStartModelSelect";
+import { MobileTaskFrame } from "./MobileTaskFrame";
 import { MobileTaskSections, PhoneTaskReview, Section } from "./MobileTaskSections";
 import { useMobileRefineChat } from "./useMobileRefineChat";
 
@@ -325,6 +325,17 @@ function LoadedMobileTask({
             <p className="text-[13px] text-muted-foreground">{MOBILE_TASK_COPY.noDescription}</p>
           )}
         </Section>
+        {refine.loadFailed ? (
+          <p className="text-[13px] text-destructive" role="alert">
+            {ANALYSIS_PLANNING_COPY.failedLoadRefinement}
+          </p>
+        ) : null}
+        <PlanningConversation
+          footerKind={fixture.footer.kind}
+          view={refine.view}
+          organizationId={organizationId}
+          files={order.files}
+        />
         <MobileTaskSections
           order={order}
           orderId={orderId}
@@ -482,45 +493,5 @@ function MobileTaskHeader({ order, model }: { order: FactoriesWorkOrder; model: 
       </OwnerTimeCostRow>
       <TaskLabels {...labelEditor} labels={order.labels} />
     </header>
-  );
-}
-
-function MobileTaskFrame({
-  onBack,
-  backDisabled = false,
-  scroll = true,
-  children,
-}: {
-  onBack: () => void;
-  backDisabled?: boolean;
-  scroll?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="mobile-task-page">
-      <div className="flex h-12 shrink-0 items-center border-b border-border px-2 pt-[env(safe-area-inset-top)]">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          disabled={backDisabled}
-          className="gap-1.5 text-muted-foreground"
-          data-testid="mobile-task-back"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          {MOBILE_TASK_COPY.back}
-        </Button>
-      </div>
-      <div
-        className={cn(
-          "min-h-0 flex-1 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]",
-          scroll ? "overflow-y-auto" : "flex flex-col overflow-hidden",
-        )}
-        data-testid="mobile-task-body"
-      >
-        {children}
-      </div>
-    </div>
   );
 }

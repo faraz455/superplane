@@ -457,7 +457,26 @@ describe("MobileTaskDetailPage phase log", () => {
     expect(screen.getByTestId("mobile-task-column-implement")).toHaveTextContent("Implementation");
     expect(screen.getByText("1 run")).toBeInTheDocument();
     expect(screen.queryByTestId("split-run-intent-composer")).not.toBeInTheDocument();
-    expect(findPlanningSession).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("planning-conversation")).not.toBeInTheDocument();
+  });
+
+  it("tells that the planning conversation of a started task did not load", async () => {
+    findPlanningSession.mockRejectedValue(new Error("offline"));
+    useWorkOrder.mockReturnValue({ data: RUNNING_WORK_ORDER, isLoading: false, isError: false });
+    renderTask(`/org-1/workspaces/${PRIMARY_FACTORY_ROUTE_SEGMENT}/task/${RUNNING_WORK_ORDER.number}`);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The refinement session did not load.");
+  });
+
+  it("shows the planning conversation of a started task to read only", async () => {
+    findPlanningSession.mockResolvedValue({ ...WAITING_SESSION, state: "ended" });
+    useWorkOrder.mockReturnValue({ data: RUNNING_WORK_ORDER, isLoading: false, isError: false });
+    renderTask(`/org-1/workspaces/${PRIMARY_FACTORY_ROUTE_SEGMENT}/task/${RUNNING_WORK_ORDER.number}`);
+
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Toggle planning conversation" }));
+
+    expect(screen.getByText("Which refunds are in scope?")).toBeVisible();
+    expect(screen.queryByTestId("split-run-intent-composer")).not.toBeInTheDocument();
   });
 });
 

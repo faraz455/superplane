@@ -43,6 +43,8 @@ type SplitRunPopupTabsProps = {
   analysis?: IntentAnalysisChat;
   sourceOnly?: boolean;
   sessionLookupError?: string;
+  /** Planning chat of a task that left planning, to read only. */
+  planningConversation?: (files?: FilesFile[]) => ReactNode;
   /** Decision note and actions for the console summary panel. */
   panelReview?: ReactNode;
   header: (views: ReactNode, labelControl?: ReactNode) => ReactNode;
@@ -171,6 +173,7 @@ function SplitRunPopupTabsContent({
   analysis,
   sourceOnly = false,
   sessionLookupError,
+  planningConversation,
   panelReview,
   header,
   taskRuns,
@@ -244,6 +247,7 @@ function SplitRunPopupTabsContent({
           canEditDescription={edits.canEditDescription}
           descriptionBusy={edits.descriptionBusy}
           onDescriptionSave={edits.saveDescription}
+          planningConversation={planningConversation?.(files)}
           owner={edits.owner}
           assigneeIds={edits.assigneeIds}
           canEditOwner={edits.canEdit}

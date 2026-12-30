@@ -9,11 +9,12 @@ import { analysisFirstResultDelivered, hasAnalysisPlan, hasAnalysisScore } from 
 import { latestBacklogAnalysisRun } from "../../lib/backlogAnalysis";
 import { formatWorkOrderIdentifier } from "../../lib/workspaceKey";
 import { LiveHeaderSpendProvider } from "./liveHeaderSpendContext";
-import { planningHeaderSpendActive } from "./planningHeaderSpend";
+import { draftPlanningHeaderSpend } from "./planningHeaderSpend";
 import { DraftStartModelSelect } from "./DraftStartModelSelect";
 import type { DraftStartSelection } from "./draftStartModel";
 import { useDraftStartModels, type DraftStartDefaults } from "@/hooks/useDraftStartDefaults";
 import type { FactoryLineRunnerModels } from "@/hooks/useFactoryLineRunnerModels";
+import { PlanningConversation } from "./PlanningConversation";
 import { SplitRunPopupTabs } from "./SplitRunPopupTabs";
 import { SplitRunReview } from "./SplitRunReview";
 import { draftStripAnalysis } from "./draftStripAnalysis";
@@ -296,6 +297,14 @@ function AnalysisWorkOrderPopup({
         analysis={draftChrome.stripAnalysis}
         sourceOnly={sourceOnly}
         sessionLookupError={analysis.queryError?.message}
+        planningConversation={(files) => (
+          <PlanningConversation
+            footerKind={fixture.footer.kind}
+            view={analysis.view}
+            organizationId={organizationId ?? ""}
+            files={files}
+          />
+        )}
         panelReview={panelReview}
         header={(views, labelControl) => (
           <AnalysisPopupHeader
@@ -334,20 +343,6 @@ function popupTitlePrefix(
     return stored;
   }
   return formatWorkOrderIdentifier(factoryKey, orderNumber) || undefined;
-}
-
-function draftPlanningHeaderSpend(
-  fixture: WorkOrderSplitRunPopupProps["fixture"],
-  view: ReturnType<typeof useAnalysisPlanningSession>["view"],
-) {
-  if (!planningHeaderSpendActive(fixture.footer.kind, view)) {
-    return undefined;
-  }
-  return {
-    view,
-    savedTokens: fixture.savedTokens ?? 0,
-    savedCostCents: fixture.savedCostCents ?? 0,
-  };
 }
 
 /** Title, owner, and assignee edits for the popup header, fed from the fixture and loaded description. */

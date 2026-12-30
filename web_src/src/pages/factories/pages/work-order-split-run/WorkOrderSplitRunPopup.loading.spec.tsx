@@ -19,6 +19,7 @@ import { canvasKeys } from "@/hooks/useCanvasData";
 import { APPROVAL_WORK_ORDER, DRAFT_WORK_ORDER, REFUND_FACTORY_LINES } from "../../__fixtures__/factoryPageResponses";
 import { INTENT_DOCUMENT_TITLE } from "../../lib/intentDocument";
 import { WorkOrderSplitRunPopup, type WorkOrderSplitRunPopupProps } from "./WorkOrderSplitRunPopup";
+import type { CreateWithAgentMessage } from "../createWithAgentTypes";
 import { splitRunFixtureForWorkOrder } from "./splitRunMocks";
 import { WORK_ORDER_FULL_PAGE_STORAGE_KEY } from "./workOrderFullPagePreference";
 
@@ -28,6 +29,7 @@ const lookupState = vi.hoisted(() => ({
   factoryError: null as Error | null,
   planning: { enabled: true, clarity: true, confidence: true },
   sessionLoading: false,
+  messages: [] as CreateWithAgentMessage[],
   queryError: null as Error | null,
   artifactsLoading: false,
   artifactsError: null as Error | null,
@@ -91,7 +93,7 @@ vi.mock("./useAnalysisPlanningSession", () => ({
     session: null,
     isLoading: lookupState.sessionLoading,
     queryError: lookupState.queryError,
-    view: { machineStatus: "waiting", messages: [], executionId: "", canvasId: "" },
+    view: { machineStatus: "waiting", messages: lookupState.messages, executionId: "", canvasId: "" },
     composer: "",
     canSend: false,
     onComposerChange: () => undefined,
@@ -242,6 +244,7 @@ describe("WorkOrderSplitRunPopup loading mode", () => {
     lookupState.factoryError = null;
     lookupState.planning = { enabled: true, clarity: true, confidence: true };
     lookupState.sessionLoading = false;
+    lookupState.messages = [];
     lookupState.queryError = null;
     lookupState.artifactsLoading = false;
     lookupState.artifactsError = null;
@@ -526,6 +529,15 @@ describe("WorkOrderSplitRunPopup loading mode", () => {
 
     expect(screen.queryByTestId("work-order-split-run-loading")).not.toBeInTheDocument();
     expect(screen.getByTestId("work-order-split-run")).toBeInTheDocument();
+  });
+
+  it("keeps the planning conversation readable after the task starts", async () => {
+    lookupState.messages = [{ id: "agent-1", role: "agent", kind: "text", text: "Which refunds are in scope?" }];
+    renderPopup(undefined, splitRunFixtureForWorkOrder(APPROVAL_WORK_ORDER));
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Toggle planning conversation" }));
+
+    expect(screen.getByText("Which refunds are in scope?")).toBeVisible();
   });
 
   it("shows a recovery alert when the refinement session lookup fails", () => {

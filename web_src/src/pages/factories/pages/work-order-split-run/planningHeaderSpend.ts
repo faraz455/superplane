@@ -3,8 +3,9 @@ import type { AgentPromptUsageSeries } from "@/lib/agentRunTelemetry";
 import { EMPTY_LIVE_HEADER_SPEND, type LiveHeaderSpend } from "@/lib/overlayHeaderSpend";
 
 import type { CreateWithAgentView } from "../createWithAgentTypes";
+import type { SplitRunFixture } from "./splitRunMocks";
 
-export function planningHeaderSpendActive(
+function planningHeaderSpendActive(
   footerKind: string,
   view: Pick<CreateWithAgentView, "machineStatus" | "turnEnded" | "canvasId" | "executionId">,
 ): boolean {
@@ -15,6 +16,20 @@ export function planningHeaderSpendActive(
     return false;
   }
   return Boolean(view.canvasId && view.executionId);
+}
+
+export function draftPlanningHeaderSpend(
+  fixture: Pick<SplitRunFixture, "footer" | "savedTokens" | "savedCostCents">,
+  view: CreateWithAgentView,
+) {
+  if (!planningHeaderSpendActive(fixture.footer.kind, view)) {
+    return undefined;
+  }
+  return {
+    view,
+    savedTokens: fixture.savedTokens ?? 0,
+    savedCostCents: fixture.savedCostCents ?? 0,
+  };
 }
 
 export function headerSpendFromUsageSeries(series: AgentPromptUsageSeries[]): LiveHeaderSpend {
