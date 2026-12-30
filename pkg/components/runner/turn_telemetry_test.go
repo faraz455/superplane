@@ -11,6 +11,43 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestTurnTelemetryStoresShortTextAndLogsTheFullText(t *testing.T) {
+	t.Parallel()
+
+	taskDir := t.TempDir()
+	writeTurnTelemetryScript(t, taskDir)
+
+	payload := runTurnTelemetryHarness(t, taskDir, `
+const { createTurnTelemetry } = require(process.env.TURN_TELEMETRY_SCRIPT);
+const records = [];
+const secret = "SECRET-" + "s".repeat(40);
+const redact = (value) => JSON.parse(JSON.stringify(value).replaceAll(secret, "[REDACTED]"));
+const telemetry = createTurnTelemetry({
+  taskDir: process.env.SUPERPLANE_TASK_DIR,
+  write: (record) => records.push(record),
+  sanitize: redact,
+});
+telemetry.beginTurn({ input_tokens: 10 }, { message: "m".repeat(5000) });
+const text = "c".repeat(180) + secret + "c".repeat(5000);
+records.push(telemetry.stampToolStart({ type: "tool_start", id: "a", kind: "bash", text }));
+const result = telemetry.attachToResult({}, { name: "p" });
+process.stdout.write(JSON.stringify({ records, telemetry: result.telemetry }));
+`)
+
+	require.Len(t, payload.Records, 2)
+	assert.Len(t, payload.Records[0]["message"], 5000)
+	assert.Greater(t, len(payload.Records[1]["text"].(string)), 5000)
+
+	require.Len(t, payload.Telemetry.Turns, 1)
+	stored, err := json.Marshal(payload.Telemetry)
+	require.NoError(t, err)
+	assert.Less(t, len(stored), 1500)
+	assert.NotContains(t, string(stored), "SECRET", "a cut secret must not stay in the result")
+	series, err := os.ReadFile(filepath.Join(taskDir, "turn_telemetry_series.json"))
+	require.NoError(t, err)
+	assert.Less(t, len(series), 1500)
+}
+
 func TestTurnTelemetryJoinsToolsAndCumulativeUsage(t *testing.T) {
 	t.Parallel()
 

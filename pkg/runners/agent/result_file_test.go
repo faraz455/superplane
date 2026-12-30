@@ -1,7 +1,9 @@
 package agent
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -101,4 +103,27 @@ func envHasPrefix(env []string, prefix string) bool {
 		}
 	}
 	return false
+}
+
+func TestReadTaskResultFileDropsTurnsBeforeItRejectsTheResult(t *testing.T) {
+	turns := `[{"turn":1,"tools":[{"text":"` + strings.Repeat("c", 2000) + `"}]}]`
+	result := `{"result":"done","total_cost_usd":1.25,"modelCallOutcomes":[{"model":"m"}],"telemetry":{"prompts":[` +
+		`{"name":"a","telemetry":{"num_turns":1,"turns":` + turns + `}},{"name":"b","telemetry":{"num_turns":12345678901234567,"turns":` + turns + `}}]}}`
+	path := filepath.Join(t.TempDir(), "result.json")
+	if err := os.WriteFile(path, []byte(result), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	small, tooLarge := readTaskResultFile(path, 1000, nil)
+	want := `{"modelCallOutcomes":[{"model":"m"}],"result":"done","telemetry":{"prompts":[` +
+		`{"name":"a","telemetry":{"num_turns":1,"turns":[]}},{"name":"b","telemetry":{"num_turns":12345678901234567,"turns":[]}}]},"total_cost_usd":1.25}`
+	if tooLarge || string(small) != want {
+		t.Fatalf("tooLarge = %v, result = %s", tooLarge, small)
+	}
+	if full, tooLarge := readTaskResultFile(path, 10_000, nil); tooLarge || string(full) != result {
+		t.Fatalf("a result within the limit changed: %s", full)
+	}
+	if _, tooLarge := readTaskResultFile(path, 100, nil); !tooLarge {
+		t.Fatal("a result that is still too large must be rejected")
+	}
 }

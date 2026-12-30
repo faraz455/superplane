@@ -196,6 +196,26 @@ function buildTelemetry(state) {
   };
 }
 
+// The result of a task has a size limit, and a long task runs hundreds of
+// commands. The live log keeps the full text.
+const STORED_TEXT_CHARS = 200;
+
+function shortText(text) {
+  const chars = Array.from(String(text));
+  return chars.length > STORED_TEXT_CHARS ? `${chars.slice(0, STORED_TEXT_CHARS - 1).join("")}…` : String(text);
+}
+
+function shortenTelemetry(telemetry) {
+  return {
+    ...telemetry,
+    turns: telemetry.turns.map((turn) => ({
+      ...turn,
+      ...(turn.message ? { message: shortText(turn.message) } : {}),
+      tools: turn.tools.map((tool) => ({ ...tool, text: shortText(tool.text) })),
+    })),
+  };
+}
+
 function currentSnapshot(state) {
   if (state.currentTurn < 1) {
     return null;
@@ -223,6 +243,11 @@ function createTurnTelemetry(options) {
   const write = typeof opts.write === "function" ? opts.write : defaultWrite;
   const sanitize = typeof opts.sanitize === "function" ? opts.sanitize : (value) => value;
   const state = loadState(taskDir);
+
+  // Sanitize first. The redactor does not find a secret that is cut in half.
+  function storedTelemetry() {
+    return shortenTelemetry(sanitize(buildTelemetry(state)));
+  }
 
   function persist() {
     saveState(taskDir, state);
@@ -374,7 +399,7 @@ function createTurnTelemetry(options) {
       return Object.assign({}, rec, { turn });
     },
     snapshot() {
-      return sanitize(buildTelemetry(state));
+      return storedTelemetry();
     },
     applyBilledUsage(usage) {
       const snapshot = currentSnapshot(state);
@@ -405,7 +430,7 @@ function createTurnTelemetry(options) {
       if (result.usage) {
         this.applyBilledUsage(result);
       }
-      const telemetry = sanitize(buildTelemetry(state));
+      const telemetry = storedTelemetry();
       if (result.usage) {
         telemetry.usage = normalizeUsage(result);
       }

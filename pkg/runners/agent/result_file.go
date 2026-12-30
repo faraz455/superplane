@@ -53,6 +53,9 @@ func readTaskResultFile(path string, maxBytes int, log *slog.Logger) (json.RawMe
 	}
 	b = bytes.TrimSpace(b)
 	if maxBytes > 0 && len(b) > maxBytes {
+		b = dropTelemetryTurns(b)
+	}
+	if maxBytes > 0 && len(b) > maxBytes {
 		if log != nil {
 			log.Warn("task_result_file_too_large",
 				slog.String("path", path), slog.Int("bytes", len(b)), slog.Int("max", maxBytes))
@@ -68,4 +71,43 @@ func readTaskResultFile(path string, maxBytes int, log *slog.Logger) (json.RawMe
 	out := make(json.RawMessage, len(b))
 	copy(out, b)
 	return out, false
+}
+
+// dropTelemetryTurns makes the result of a long agent task smaller. The turns
+// only fill a usage chart, and the task log has them too. The totals stay.
+func dropTelemetryTurns(result []byte) []byte {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(result, &fields) != nil || len(fields["telemetry"]) == 0 {
+		return result
+	}
+	decoder := json.NewDecoder(bytes.NewReader(fields["telemetry"]))
+	decoder.UseNumber()
+	var telemetry map[string]any
+	if decoder.Decode(&telemetry) != nil || telemetry == nil {
+		return result
+	}
+	emptyTurns(telemetry)
+	prompts, _ := telemetry["prompts"].([]any)
+	for _, item := range prompts {
+		if prompt, ok := item.(map[string]any); ok {
+			nested, _ := prompt["telemetry"].(map[string]any)
+			emptyTurns(nested)
+		}
+	}
+	encoded, err := json.Marshal(telemetry)
+	if err != nil {
+		return result
+	}
+	fields["telemetry"] = encoded
+	smaller, err := json.Marshal(fields)
+	if err != nil {
+		return result
+	}
+	return smaller
+}
+
+func emptyTurns(telemetry map[string]any) {
+	if _, ok := telemetry["turns"]; ok {
+		telemetry["turns"] = []any{}
+	}
 }
