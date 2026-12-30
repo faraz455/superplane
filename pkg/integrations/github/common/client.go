@@ -748,6 +748,23 @@ func (c *Client) ListHooks(ctx context.Context, repository string, options *gith
 	return c.underlying.Repositories.ListHooks(ctx, owner, name, options)
 }
 
+func (c *Client) ListHookDeliveries(ctx context.Context, repository string, hookID int64, options *github.ListCursorOptions) ([]*github.HookDelivery, *github.Response, error) {
+	owner, name := c.ownerAndName(repository)
+	return c.underlying.Repositories.ListHookDeliveries(ctx, owner, name, hookID, options)
+}
+
+// RedeliverHookDelivery asks GitHub to send a delivery again. GitHub accepts
+// the request and sends the delivery later.
+func (c *Client) RedeliverHookDelivery(ctx context.Context, repository string, hookID, deliveryID int64) error {
+	owner, name := c.ownerAndName(repository)
+	_, _, err := c.underlying.Repositories.RedeliverHookDelivery(ctx, owner, name, hookID, deliveryID)
+	var accepted *github.AcceptedError
+	if errors.As(err, &accepted) {
+		return nil
+	}
+	return err
+}
+
 func (c *Client) GetOrganizationUsageReport() (*github.UsageReport, *github.Response, error) {
 	return c.underlying.Billing.GetOrganizationUsageReport(context.Background(), c.owner, nil)
 }

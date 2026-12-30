@@ -118,6 +118,8 @@ spec:
               value: "yes"
             - name: START_FACTORY_PULL_REQUEST_SYNC_WORKER
               value: "yes"
+            - name: START_GITHUB_MISSED_EVENTS_WORKER
+              value: "yes"
             - name: START_PRICE_BOOK_SYNC_WORKER
               value: "yes"
             - name: START_SEAT_RENEWAL_SYNC_WORKER

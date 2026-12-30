@@ -213,6 +213,24 @@ func ListIntegrationWebhookFailures(tx *gorm.DB, integrationIDs []uuid.UUID) ([]
 	return hooks, err
 }
 
+// ListReadyGitHubWebhooks returns repository webhooks of working GitHub
+// integrations, in the order of their ID, starting after the given ID.
+func ListReadyGitHubWebhooks(tx *gorm.DB, after uuid.UUID, limit int) ([]Webhook, error) {
+	var hooks []Webhook
+	err := tx.Model(&Webhook{}).
+		Select("webhooks.*").
+		Joins("JOIN app_installations ON app_installations.id = webhooks.app_installation_id").
+		Joins("JOIN organizations ON organizations.id = app_installations.organization_id").
+		Where("webhooks.id > ? AND webhooks.state = ?", after, WebhookStateReady).
+		Where("app_installations.deleted_at IS NULL").
+		Where("app_installations.app_name = ? AND app_installations.state = ?", ProviderGitHub, IntegrationStateReady).
+		Where("organizations.deleted_at IS NULL AND organizations.suspended_at IS NULL").
+		Order("webhooks.id").
+		Limit(limit).
+		Find(&hooks).Error
+	return hooks, err
+}
+
 func (w *Webhook) HardDelete(tx *gorm.DB) error {
 	return tx.Unscoped().Delete(w).Error
 }

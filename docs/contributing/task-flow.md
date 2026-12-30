@@ -85,7 +85,8 @@ The agent uses `report_outcome` for the third and the fourth end, and
 | The Claude service is not available for a moment | The agent waits and continues its session |
 | The runner is lost, or a usage limit resets within six hours | The task starts again and continues the saved branches |
 | The computer sleeps | The runner renews its credentials after the wake-up |
-| GitHub could not deliver a webhook | A worker compares open pull requests with GitHub every three minutes |
+| GitHub could not deliver a merge, a close, new commits, or checks | A worker compares open pull requests with GitHub every three minutes |
+| GitHub could not deliver a comment, a review, an issue, or a new pull request | A worker asks GitHub every five minutes to send it again, for three days |
 
 A step can run again only when a second run does no harm. Keep this property
 when you add a step.

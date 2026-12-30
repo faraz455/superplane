@@ -327,6 +327,13 @@ func startWorkers(
 		go w.Start(context.Background())
 	}
 
+	if os.Getenv("START_GITHUB_MISSED_EVENTS_WORKER") == "yes" {
+		log.Println("Starting GitHub Missed Events Worker")
+
+		w := workers.NewGitHubMissedEventsWorker(encryptor, registry)
+		go w.Start(context.Background())
+	}
+
 	if os.Getenv("START_PRICE_BOOK_SYNC_WORKER") == "yes" {
 		log.Println("Starting Price Book Sync Worker")
 
