@@ -59,6 +59,9 @@ Do not post comments that only report that no requests, changes, commits, or tes
 If you upload visual evidence, include it in the same comment.
 Do not post a separate visual evidence comment.`
 
+	prFeedbackVerificationInstructions = `The verification report is an exception. If you change behavior, call get_artifact with key verification. If the task has a report, run the affected checks again after the last commit.
+Then call report_verification with all results, the old ones that are still correct and the new ones.`
+
 	bitbucketPRCommentAcknowledgement = `Sure, looking into this. Follow along: [{{ $["Find Pull Request"].data.workOrder.key }}]({{ $["Find Pull Request"].data.workOrder.url }})`
 
 	prFeedbackDiscussionTemplateID = "pr-feedback:discussion"
@@ -859,6 +862,7 @@ func prFeedbackPromptFor(request prFeedbackBuildRequest) string {
 		"",
 		"Do not resolve GitHub review threads. The reviewer controls resolution.",
 		"Do not report a work-order check or add a work-order comment.",
+		prFeedbackVerificationInstructions,
 		prFeedbackCompletionInstructions,
 		"Stop after current feedback is addressed.",
 		"Keep the change focused. Add tests where they are needed.",
