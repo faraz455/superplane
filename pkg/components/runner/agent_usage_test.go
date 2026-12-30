@@ -190,12 +190,13 @@ func TestRecordRunnerLLMUsageFromFinishedEvent(t *testing.T) {
 		nil,
 		"runnerClaudeCode.finished",
 		map[string]any{"credentials": map[string]any{"source": "hosted"}, "model": "sonnet"},
+		"task-1",
 		json.RawMessage(`{"usage":{"input_tokens":5,"output_tokens":2}}`),
 	)
 	require.Len(t, recorder.records, 1)
 	assert.Equal(t, models.UsageProviderAnthropic, recorder.records[0].Provider)
 	assert.Equal(t, "hosted", recorder.records[0].FundingSource)
-	assert.Equal(t, models.UsageIdempotencyKeyRunner, recorder.records[0].IdempotencyKey)
+	assert.Equal(t, models.UsageIdempotencyKeyRunner+":task-1", recorder.records[0].IdempotencyKey)
 }
 
 func TestRecordRunnerLLMUsageFromCursorFinishedEvent(t *testing.T) {
@@ -207,6 +208,7 @@ func TestRecordRunnerLLMUsageFromCursorFinishedEvent(t *testing.T) {
 		nil,
 		"runnerCursor.finished",
 		map[string]any{"model": "composer-2"},
+		"task-1",
 		json.RawMessage(`{"usage":{"input_tokens":100,"cached_input_tokens":40,"output_tokens":20,"reasoning_tokens":5},"model":"composer-2"}`),
 	)
 	require.Len(t, recorder.records, 1)
@@ -219,7 +221,7 @@ func TestRecordRunnerLLMUsageFromCursorFinishedEvent(t *testing.T) {
 	assert.Equal(t, int64(20), record.OutputTokens)
 	assert.Equal(t, int64(5), record.ReasoningTokens)
 	assert.Equal(t, int64(165), record.TotalTokens)
-	assert.Equal(t, models.UsageIdempotencyKeyRunner, record.IdempotencyKey)
+	assert.Equal(t, models.UsageIdempotencyKeyRunner+":task-1", record.IdempotencyKey)
 }
 
 func TestCursorMeteringUsesConfirmedModelAndAvailableCounters(t *testing.T) {
@@ -249,6 +251,7 @@ func TestRecordRunnerLLMUsageFromCustomProvider(t *testing.T) {
 			"model":       "kimi-k3",
 			"credentials": map[string]any{"source": "integration"},
 		},
+		"task-1",
 		json.RawMessage(`{"usage":{"input_tokens":5,"output_tokens":2},"model":"custom/kimi-k3"}`),
 	)
 	require.Len(t, recorder.records, 1)
@@ -270,6 +273,7 @@ func TestRecordRunnerLLMUsageFromSuperPlaneFinishedEvent(t *testing.T) {
 			"model":          "anthropic/claude-sonnet-4-6",
 			"credentials":    map[string]any{"source": "hosted"},
 		},
+		"task-1",
 		json.RawMessage(`{"usage":{"input_tokens":5,"output_tokens":2},"model":"anthropic/claude-sonnet-4-6"}`),
 	)
 	require.Len(t, recorder.records, 1)

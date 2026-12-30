@@ -171,7 +171,7 @@ func recordTaskUsage(
 	usage core.UsageRecorder,
 	configuration any,
 ) {
-	RecordRunnerLLMUsage(usage, logger, finishedEventType, configuration, task.Result)
+	RecordRunnerLLMUsage(usage, logger, finishedEventType, configuration, task.ID, task.Result)
 	RecordRunnerComputeUsage(usage, logger, state, configuration, task)
 	notBefore := time.Time{}
 	if task.StartedAt != nil {

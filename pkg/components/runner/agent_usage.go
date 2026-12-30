@@ -39,7 +39,7 @@ func saveCursorResult(meta core.MetadataWriter, task *core.RunnerTask, event str
 	return mergeExecutionMetadata(meta, map[string]any{models.CursorResultKey: facts})
 }
 
-func RecordRunnerLLMUsage(usage core.UsageRecorder, logger *log.Entry, finishedEventType string, configuration any, result json.RawMessage) {
+func RecordRunnerLLMUsage(usage core.UsageRecorder, logger *log.Entry, finishedEventType string, configuration any, taskID string, result json.RawMessage) {
 	if usage == nil {
 		return
 	}
@@ -51,7 +51,8 @@ func RecordRunnerLLMUsage(usage core.UsageRecorder, logger *log.Entry, finishedE
 	if !ok {
 		return
 	}
-	record.IdempotencyKey = models.UsageIdempotencyKeyRunner
+	// Each attempt of an execution has its own task and its own usage.
+	record.IdempotencyKey = models.UsageIdempotencyKeyRunner + ":" + taskID
 	if err := usage.Record(record); err != nil && logger != nil {
 		logger.WithError(err).Error("failed to record runner LLM usage")
 	}

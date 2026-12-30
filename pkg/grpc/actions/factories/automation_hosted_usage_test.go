@@ -91,7 +91,7 @@ func TestCanvasAutomationHostedModelUsage(t *testing.T) {
 					execution := &models.CanvasNodeExecution{ID: uuid.New(), RunID: run.ID, NodeID: node.ID}
 					usage := workercontexts.NewUsageContext(r.Organization.ID, execution)
 					for range 2 {
-						runner.RecordRunnerLLMUsage(usage, nil, superplane.FinishedEventType, config, pricing.result)
+						runner.RecordRunnerLLMUsage(usage, nil, superplane.FinishedEventType, config, "task-1", pricing.result)
 					}
 
 					var entries []models.WorkspaceUsageEvent

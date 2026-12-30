@@ -96,7 +96,7 @@ func TestAutomationDispatchSnapshotsCurrentHostedRoute(t *testing.T) {
 	result := json.RawMessage(`{"usage":{"input_tokens":100,"output_tokens":20,"cache_read_input_tokens":10,"cache_creation_input_tokens":5,"reasoning_tokens":2}}`)
 	// Complete the second execution first, then bill the old model spelling.
 	for _, execution := range []*models.CanvasNodeExecution{second, first} {
-		runner.RecordRunnerLLMUsage(NewUsageContext(r.Organization.ID, execution), nil, "runnerSuperPlane.finished", execution.Configuration.Data(), result)
+		runner.RecordRunnerLLMUsage(NewUsageContext(r.Organization.ID, execution), nil, "runnerSuperPlane.finished", execution.Configuration.Data(), "task-1", result)
 		_, err := execution.PassInTransaction(db, nil)
 		require.NoError(t, err)
 		var entry models.WorkspaceUsageEvent
