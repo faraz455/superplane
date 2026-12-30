@@ -88,8 +88,71 @@ spec:
               2/ In each repository that you change, create a new branch. Do not commit on the default branch.
               3/ Implement the task. Keep the change focused.
               4/ Commit on the working branch with clear messages.
-              5/ For each repository that you changed, call the SuperPlane open_pull_request tool. Use directory repo for the primary repository and context/<owner>/<name> for the other repositories. The tool pushes the branch and opens or updates the pull request on this task. If the tool is not available, run superplane task pr open --directory DIR --title TITLE --body-file FILE.
-              6/ Do not push branches or open pull requests in another way.
+              5/ Do not push branches and do not open pull requests in this step. The next steps verify the work and open them.
+
+              Guidelines:
+
+              1/ Focus on clean code.
+              2/ Make long term fixes, not fast patches.
+              3/ Follow the testing and verification guidance below.
+              4/ For UI work, implement and wire the change into the production page or component.
+              5/ A Storybook story, preview, or fixture does not replace the product implementation unless the task explicitly requests a prototype.
+              6/ SuperPlane sets the Git identity and adds the required Signed-off-by trailer automatically. Do not remove or override the automatic sign-off. Do not change the Git identity or manually add Co-authored-by or Signed-off-by trailers. Do not bypass the Git wrapper, repository hooks, or push verification. If a hook fails, fix the cause or report the blocker.
+              7/ Do not invent a token budget, a time budget, a step limit, or a remaining context size. The application does not set one unless the task text sets one. Do not stop early, skip work, or change the setup because of an imagined limit. If the task text sets a limit, follow that limit.
+              8/ No person reads your replies during the run, and no person can answer a question. Do not ask for approval or stop to wait for input. When the task is not clear, choose the most reasonable interpretation, complete the work, and state your assumptions later in the pull request description.
+
+              Testing and verification:
+
+              1/ Follow the repository's testing instructions. Use its existing tools and conventions.
+              2/ For bug fixes, add a regression test that reproduces the failure when practical.
+              3/ For behavior changes, add or update tests that verify observable behavior.
+              4/ Avoid tests that only mirror implementation details or assert incidental layout, classes, or wording. Purely cosmetic changes do not need new tests unless repository instructions require them. Add coverage if behavior or accessibility changes.
+              5/ Run the relevant tests, lint, and build checks specified by the repository. Fix failures caused by your changes.
+              6/ The next step verifies every requirement. Do not claim verification you did not perform.
+          - name: Verification
+            type: prompt
+            workingDirectory: repo
+            prompt: |-
+              Verify the work of this task before the pull request opens. Assume that the change has a fault and try to find it. Reading the code is not a check. Run the software and use the results.
+
+              Task title: {{ task().title }}
+
+              Task description:
+              {{ task().description }}{{ task().spec != "" ? "\n\nSpec:\n" + task().spec : "" }}
+
+              Match the checks to the change. Points 1, 9, 10, and 11 apply to every task. Use the other points when the change can affect them. A change to text or documentation usually needs none of them.
+
+              1/ List each requirement: every acceptance criterion and every testing item in the task and the spec. Keep each one separate. When a requirement says all, for example all endpoints, find the full list in the code and check every entry.
+              2/ Use the real setup. Follow the setup in the repository documentation: the same database product and version, a user with a password, and the same start command. Do not replace a service with a mock, an empty password, or another product. Start a service with test-service start mysql, test-service start postgres, or test-service start redis. The command prints the URL. Run test-service without arguments for help. If the service or the version is different, install it another way.
+              3/ Run the built application and use it as a client does. Include the error cases: not found, duplicate, invalid input, no permission, and a reference that is in use.
+              4/ When behavior must stay the same, for example in an upgrade, a refactoring, or a migration, compare with the base branch. Create a git worktree of origin/{{ task().default_branch }} outside the repository. Give it its own database. Send the same requests to both versions. Compare the status codes and the full bodies, including error messages. Each difference is a regression unless the task asks for it.
+              5/ When the change affects a database driver, connections, credentials, configuration, or startup, restart every service and then the application. Use test-service restart. The first request after the restart must succeed. A login that a service remembers can hide a fault.
+              6/ When the task names performance, or the change affects data access, a driver, or a framework, measure both versions in the same way. Measure one client and many clients at the same time. Alternate the versions for at least three rounds. Report the numbers. A clear slowdown is a failed requirement.
+              7/ When dependencies change, read the registry to confirm the versions, the peer requirements, and the supported runtime versions. Search the full repository for the old version and for names that the change replaces. Check that the build output has no test or temporary files.
+              8/ Run the tests, the lint, and the build of the repository. A skipped test did not pass. Give the tests what they need, so that they run. Compare lint errors with the base branch, and fix only new ones.
+              9/ Check each fact in the documentation and the comments that you changed, for example versions, commands, and statements that something is unchanged.
+              10/ Fix each fault that you find and commit the fix. Then run the affected checks again. Do not lower a requirement or change a test to hide a fault.
+              11/ Stop the services and remove worktrees and temporary files. Commit all work. Then call the SuperPlane report_verification tool with one result for each requirement, and one for each comparison, restart, or measurement that you made. If the tool is not available, run superplane task verification report --file FILE.
+
+              Complete this step in 30 minutes, because the run has a time limit and unpublished work is lost. Note the time with date when you start, and look again before each long check. Start with the checks that can find the most serious faults. Keep each measurement short. When the time ends, report the open requirements as not_verified and name the time as the reason.
+
+              Report what you saw. Use passed only for a check that ran on the final code. Use not_verified when a check could not run, and say what you tried. Use failed when the requirement is not met. Do not open a pull request in this step.
+          - name: Check verification
+            type: bash
+            workingDirectory: repo
+            command: |-
+              # Stop before the pull request opens when a requirement has no result.
+              superplane task verification check || exit 1
+          - name: Pull request
+            type: prompt
+            workingDirectory: repo
+            prompt: |-
+              The work of this task is complete, and the results are reported. Open the pull requests. Do not change the code in this step.
+
+              Task title: {{ task().title }}
+
+              1/ For each repository that you changed, call the SuperPlane open_pull_request tool. Use directory repo for the primary repository and context/<owner>/<name> for the other repositories. The tool pushes the branch and opens or updates the pull request on this task. If the tool is not available, run superplane task pr open --directory DIR --title TITLE --body-file FILE.
+              2/ Do not push branches or open pull requests in another way.
 
               Open pull requests ready for review unless the task plan explicitly requires a draft. Pass draft: true only when the plan requires it. Do not choose draft status because checks are pending or work is incomplete. The workspace can also require drafts through DRAFT_PULL_REQUESTS=true. Do not change this environment variable or convert an existing pull request to apply this setting.
 
@@ -104,31 +167,12 @@ spec:
 
               - Explain the problem and resulting behavior. Match the detail to the scope of the change.
               - For English text, use Simplified Technical English: short sentences, active voice, and familiar words.
-              - Omit local check results and risk assessments. CI and merge confidence report those separately.
+              - Omit local check results and risk assessments. They are reported separately.
+              - Name each known limitation and each behavior that changes for users. Do not state that something is unchanged when the verification found a difference.
               - Keep required repository content and migration or deployment steps. Otherwise, use only paragraphs or sections that help review.
 
               Example of a small fix, not a required template:
               Empty search results no longer crash the page. The page now shows its empty state.
-
-              Guidelines:
-
-              1/ Focus on clean code.
-              2/ Make long term fixes, not fast patches.
-              3/ Follow the testing and verification guidance below.
-              4/ For UI work, implement and wire the change into the production page or component.
-              5/ A Storybook story, preview, or fixture does not replace the product implementation unless the task explicitly requests a prototype.
-              6/ SuperPlane sets the Git identity and adds the required Signed-off-by trailer automatically. Do not remove or override the automatic sign-off. Do not change the Git identity or manually add Co-authored-by or Signed-off-by trailers. Do not bypass the Git wrapper, repository hooks, or push verification. If a hook fails, fix the cause or report the blocker.
-              7/ Do not invent a token budget, a time budget, a step limit, or a remaining context size. The application does not set one unless the task text sets one. Do not stop early, skip work, or change the setup because of an imagined limit. If the task text sets a limit, follow that limit.
-              8/ No person reads your replies during the run, and no person can answer a question. Do not ask for approval or stop to wait for input. When the task is not clear, choose the most reasonable interpretation, complete the work, and state your assumptions in the pull request description.
-
-              Testing and verification:
-
-              1/ Follow the repository's testing instructions. Use its existing tools and conventions.
-              2/ For bug fixes, add a regression test that reproduces the failure when practical.
-              3/ For behavior changes, add or update tests that verify observable behavior.
-              4/ Avoid tests that only mirror implementation details or assert incidental layout, classes, or wording. Purely cosmetic changes do not need new tests unless repository instructions require them. Add coverage if behavior or accessibility changes.
-              5/ Run the relevant tests, lint, and build checks specified by the repository. Fix failures caused by your changes.
-              6/ Report check results in the run output. Do not repeat them in the pull request description unless repository instructions require it. Do not claim verification you did not perform.
           - name: Check pull requests
             type: bash
             workingDirectory: repo

@@ -100,7 +100,9 @@ func TestCursorImplementOpensPullRequest(t *testing.T) {
 		OrganizationID: uuid.New(), FactoryID: uuid.New(), WorkOrderID: uuid.New(),
 		CanvasID: uuid.New(), CanvasRunID: uuid.New(), NodeExecutionID: uuid.New(),
 		NodeID: nodeID, Flow: runner.RunnerFlowTask,
-		Scopes: []runner.RunnerToolScope{runner.ScopePullRequestsRead, runner.ScopePullRequestsWrite},
+		Scopes: []runner.RunnerToolScope{
+			runner.ScopePullRequestsRead, runner.ScopePullRequestsWrite, runner.ScopeArtifactsWrite,
+		},
 	})
 	require.NoError(t, err)
 	resolved := runner.ResolvedEnvironment{Variables: []runner.TaskEnvironmentVariable{

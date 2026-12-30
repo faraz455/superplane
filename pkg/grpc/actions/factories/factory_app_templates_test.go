@@ -167,8 +167,12 @@ func TestMaterializeMultiRepoImplementationTemplate(t *testing.T) {
 	implementationPrompt, ok := implementationStep(t, agent, "Implementation")["prompt"].(string)
 	require.True(t, ok)
 	assert.Contains(t, implementationPrompt, "../context/<owner>/<name>")
-	assert.Contains(t, implementationPrompt, "open_pull_request")
-	assert.Contains(t, implementationPrompt, "Do not add GitHub closing keywords")
+	assert.NotContains(t, implementationPrompt, "open_pull_request")
+	pullRequestPrompt, ok := implementationStep(t, agent, "Pull request")["prompt"].(string)
+	require.True(t, ok)
+	assert.Contains(t, pullRequestPrompt, "open_pull_request")
+	assert.Contains(t, pullRequestPrompt, "Do not add GitHub closing keywords")
+	requireVerificationBeforePullRequest(t, agent)
 	first := agent.Configuration["steps"].([]any)[0].(map[string]any)
 	assert.Equal(t, "Check repository access", first["name"])
 	assert.Contains(t, first["command"], "git push --dry-run")
@@ -187,6 +191,24 @@ func TestMaterializeMultiRepoImplementationTemplate(t *testing.T) {
 	}, canvas.Spec.Edges)
 
 	requireValidCanvasExpressions(t, canvas)
+}
+
+// The pull request must not open before every requirement has a result.
+func requireVerificationBeforePullRequest(t *testing.T, agent *yaml.Node) {
+	t.Helper()
+	names := []string{}
+	for _, step := range agent.Configuration["steps"].([]any) {
+		names = append(names, step.(map[string]any)["name"].(string))
+	}
+	assert.Equal(t, []string{
+		"Check repository access", "Implementation", "Verification", "Check verification", "Pull request", "Check pull requests",
+	}, names)
+	prompt, _ := implementationStep(t, agent, "Verification")["prompt"].(string)
+	assert.Contains(t, prompt, "task().spec")
+	assert.Contains(t, prompt, "test-service restart")
+	assert.Contains(t, prompt, "report_verification")
+	assert.NotContains(t, prompt, "open_pull_request")
+	assert.Contains(t, implementationStep(t, agent, "Check verification")["command"], "superplane task verification check || exit 1")
 }
 
 func TestMaterializeBitbucketMultiRepoImplementationTemplate(t *testing.T) {
@@ -216,7 +238,11 @@ func TestMaterializeBitbucketMultiRepoImplementationTemplate(t *testing.T) {
 	})
 	implementationPrompt, ok := implementationStep(t, agent, "Implementation")["prompt"].(string)
 	require.True(t, ok)
-	assert.Contains(t, implementationPrompt, "open_pull_request")
+	assert.NotContains(t, implementationPrompt, "open_pull_request")
+	pullRequestPrompt, ok := implementationStep(t, agent, "Pull request")["prompt"].(string)
+	require.True(t, ok)
+	assert.Contains(t, pullRequestPrompt, "open_pull_request")
+	requireVerificationBeforePullRequest(t, agent)
 	assert.NotContains(t, implementationPrompt, "GitHub")
 	for _, component := range []string{"bitbucket.findPullRequest", "bitbucket.createPullRequest", "bitbucket.updatePullRequest", "addPullRequest", "addWorkOrderArtifact"} {
 		assert.NotContains(t, result.canvasYAML, component)

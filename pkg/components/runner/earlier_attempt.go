@@ -171,7 +171,7 @@ func formatEarlierAttempt(failure string, branches []pushedBranch) string {
 		parts = append(parts, fmt.Sprintf("Repository %s, branch %s. Run these commands in the directory of the repository before you change it:\n\n%s",
 			branch.Repository, branch.Branch, continueBranchCommands(branch.Branch)))
 	}
-	parts = append(parts, "The merge brings in the current default branch, which the push check needs. Then compare the commits with the task, keep what is correct, and finish the rest. Do not rebase and do not force a push. If a branch does not exist anymore, create a new branch. Call open_pull_request for each repository also when its work is already complete.")
+	parts = append(parts, "The merge brings in the current default branch, which the push check needs. Then compare the commits with the task, keep what is correct, and finish the rest. Do not rebase and do not force a push. If a branch does not exist anymore, create a new branch. When you open the pull requests, call open_pull_request for each repository also when its work was already complete.")
 	return strings.Join(parts, "\n\n")
 }
 
