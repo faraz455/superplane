@@ -847,14 +847,75 @@ func ListPullRequestsByWorkOrderIDs(tx *gorm.DB, workOrderIDs []uuid.UUID) (map[
 }
 
 // PullRequestCloseOutcome reports how the task closes from its pull
-// requests. A task stays open while any pull request is open or draft.
+// requests. A task stays open while any pull request is open or draft, and
+// while an Implement step runs: that step can still open a pull request.
+// Lock the task first, so the end of the step and the close do not miss each
+// other.
 func (o *FactoryWorkOrder) PullRequestCloseOutcome(tx *gorm.DB) (string, bool, error) {
 	grouped, err := ListPullRequestsByWorkOrderIDs(tx, []uuid.UUID{o.ID})
 	if err != nil {
 		return "", false, err
 	}
 	result, done := PullRequestsCloseResult(grouped[o.ID])
-	return result, done, nil
+	if !done {
+		return "", false, nil
+	}
+	implementing, err := o.hasActiveImplementStep(tx)
+	if err != nil || implementing {
+		return "", false, err
+	}
+	return result, true, nil
+}
+
+func (o *FactoryWorkOrder) hasActiveImplementStep(tx *gorm.DB) (bool, error) {
+	var versions []CanvasVersion
+	err := tx.
+		Joins("JOIN workflow_runs ON workflow_runs.version_id = workflow_versions.id").
+		Joins("JOIN factory_work_order_executions ON factory_work_order_executions.run_id = workflow_runs.id").
+		Where("factory_work_order_executions.work_order_id = ?", o.ID).
+		Where("factory_work_order_executions.status IN ?", []string{
+			FactoryWorkOrderExecutionStatusPending,
+			FactoryWorkOrderExecutionStatusRunning,
+		}).
+		Find(&versions).Error
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(versions, func(version CanvasVersion) bool {
+		return FactoryAppTemplateID(version.Nodes) == FactoryAppTemplateImplementID
+	}), nil
+}
+
+// CloseAfterImplement closes the task when an Implement step ended and the
+// pull requests were done before that. It returns false when the task stays
+// open.
+func (o *FactoryWorkOrder) CloseAfterImplement(tx *gorm.DB, run *CanvasRun) (bool, error) {
+	version, err := FindCanvasVersionInTransaction(tx, run.WorkflowID, run.VersionID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if FactoryAppTemplateID(version.Nodes) != FactoryAppTemplateImplementID {
+		return false, nil
+	}
+	if err := o.LockForUpdate(tx); err != nil {
+		return false, err
+	}
+	if !o.IsOpen() {
+		return false, nil
+	}
+	result, done, err := o.PullRequestCloseOutcome(tx)
+	if err != nil || !done {
+		return false, err
+	}
+	return o.UpdateStatus(tx, FactoryWorkOrderStatusUpdate{
+		ToState:  FactoryWorkOrderStateClosed,
+		Result:   result,
+		Run:      &factory.RunRef{ID: run.ID},
+		SkipSame: true,
+	})
 }
 
 // PullRequestsCloseResult returns completed when every pull request is done

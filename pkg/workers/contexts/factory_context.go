@@ -730,6 +730,9 @@ func (c *FactoryContext) UpdateWorkOrderStatus(params core.UpdateWorkOrderStatus
 		result = models.FactoryWorkOrderResultManualRejected
 	}
 	if params.State == models.FactoryWorkOrderStateClosed && params.WhenAllPullRequestsDone {
+		if err := order.LockForUpdate(c.tx); err != nil {
+			return nil, false, err
+		}
 		pullRequestResult, done, err := order.PullRequestCloseOutcome(c.tx)
 		if err != nil {
 			return nil, false, err

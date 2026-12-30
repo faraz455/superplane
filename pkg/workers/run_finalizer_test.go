@@ -1099,6 +1099,70 @@ func Test__RunFinalizer__AutoAdvanceIntoDoneClosesTask(t *testing.T) {
 	}
 }
 
+func Test__RunFinalizer__ClosesTaskAfterImplementWhenPullRequestsAreDone(t *testing.T) {
+	for _, test := range []struct {
+		name             string
+		pullRequestState string
+		runResult        string
+		wantResult       string
+	}{
+		{"merged", models.FactoryPullRequestStateMerged, models.CanvasRunResultPassed, models.FactoryWorkOrderResultCompleted},
+		{"merged and the step failed", models.FactoryPullRequestStateMerged, models.CanvasRunResultFailed, models.FactoryWorkOrderResultCompleted},
+		{"closed", models.FactoryPullRequestStateClosed, models.CanvasRunResultPassed, models.FactoryWorkOrderResultPRClosed},
+		{"open", models.FactoryPullRequestStateOpen, models.CanvasRunResultPassed, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := support.Setup(t)
+			defer r.Close()
+			db := database.DB(t.Context())
+			factory, err := models.CreateFactory(db, r.Organization.ID, support.RandomName("factory"), "", "")
+			require.NoError(t, err)
+			order, err := factory.CreateWorkOrder(db, "Ship feature", "", &r.User, nil, nil)
+			require.NoError(t, err)
+			dispatchWorkOrderForTest(t, order)
+			app, entry := support.CreateFactoryAppWithOnRunTrigger(t, r, factory.ID, "implement", "start-implement")
+			require.NoError(t, app.StampFactoryAppTemplate(db, entry, models.FactoryAppTemplateImplementID, 1))
+			line, err := factory.CreateLine(db, "ship", []models.FactoryLineStep{
+				{Type: models.FactoryLineStepTypeRunApp, AppID: app.ID, Entrypoint: entry},
+			})
+			require.NoError(t, err)
+			var step *models.FactoryLineStepResult
+			require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+				var dispatchErr error
+				_, step, dispatchErr = line.Dispatch(tx, order)
+				return dispatchErr
+			}))
+			_, err = order.CreatePullRequest(db, models.FactoryPullRequestParams{
+				Provider: models.FactoryPullRequestProviderGitHub, Repository: "acme/api", Number: 7,
+				URL: "https://github.com/acme/api/pull/7", State: test.pullRequestState,
+			})
+			require.NoError(t, err)
+
+			_, done, err := order.PullRequestCloseOutcome(db)
+			require.NoError(t, err)
+			assert.False(t, done, "the task stays open while Implement runs")
+
+			finishPassedRun(t, step.Run)
+			require.NoError(t, db.Model(step.Run).Update("result", test.runResult).Error)
+			amqpURL, _ := config.RabbitMQURL()
+			var updates []factoryWorkOrderUpdate
+			require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+				var advanceErr error
+				_, updates, advanceErr = NewRunFinalizer(amqpURL, r.Registry).executeNextFactoryLineStep(tx, step.Run.ID)
+				return advanceErr
+			}))
+
+			order, err = factory.FindWorkOrder(db, order.ID)
+			require.NoError(t, err)
+			assert.Equal(t, test.wantResult, order.Result)
+			assert.Equal(t, test.wantResult == "", order.IsOpen())
+			assert.Equal(t, test.wantResult != "", slices.ContainsFunc(updates, func(update factoryWorkOrderUpdate) bool { return update.closed }))
+			_, err = order.FindActiveLineDispatch(db)
+			assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+		})
+	}
+}
+
 // Test__RunFinalizer__ExecuteNextFactoryLineStep__FinishesDispatchOnFailure
 // and Test__RunFinalizer__ExecuteNextFactoryLineStep__FinishesDispatchOnCancellation
 // cover acceptance criterion 2's other two outcomes.

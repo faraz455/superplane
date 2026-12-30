@@ -29,7 +29,7 @@ const (
 	HandOffColumnImplement = "implement"
 	HandOffColumnVerify    = "verify"
 
-	lineImplementationTemplateID = "line-implementation"
+	lineImplementationTemplateID = models.FactoryAppTemplateImplementID
 	prClosureTemplateID          = "pr-closure"
 
 	handOffPullRequestURLInvalid   = "pull_request_url must be a GitHub or Bitbucket pull request URL"

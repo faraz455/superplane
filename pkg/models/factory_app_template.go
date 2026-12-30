@@ -12,6 +12,7 @@ import (
 const (
 	FactoryAppTemplateMetadataKey        = "factoryTemplate"
 	FactoryAppTemplateBacklogID          = "backlog"
+	FactoryAppTemplateImplementID        = "line-implementation"
 	FactoryAppTemplateCustomAutomationID = "custom-verification"
 	FactoryAppTemplateVisualEvidenceID   = "visual-evidence"
 	FactoryAppBacklogTriggerID           = "trigger"

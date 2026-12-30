@@ -503,7 +503,7 @@ func (w *RunFinalizer) publishAutoAdvancedClose(update factoryWorkOrderUpdate) {
 		order,
 		nil,
 		models.FactoryWorkOrderStateOpen,
-		models.FactoryWorkOrderResultCompleted,
+		order.Result,
 		false,
 		update.leftColumn,
 	)
@@ -713,6 +713,11 @@ func (w *RunFinalizer) executeNextFactoryLineStep(tx *gorm.DB, runID uuid.UUID) 
 		return nil, nil, err
 	}
 
+	closed, err := closeFactoryTaskAfterImplement(tx, execution, run)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	//
 	// The finished run freed a slot at its step: admit queued work orders
 	// while slots are free. Failed and cancelled runs free their slot the
@@ -732,6 +737,9 @@ func (w *RunFinalizer) executeNextFactoryLineStep(tx *gorm.DB, runID uuid.UUID) 
 	}
 
 	pendingRuns, orderUpdates := factoryAdmissionOutcomes(admitted)
+	if closed != nil {
+		orderUpdates = append(orderUpdates, *closed)
+	}
 
 	//
 	// Advance (or finish) the line dispatch this step run belongs to. The
@@ -886,6 +894,33 @@ func (w *RunFinalizer) advancePassedFactoryStage(
 		results, err := dispatch.StartStage(tx, workOrder, nextIndex)
 		return results, nil, err
 	}
+}
+
+// closeFactoryTaskAfterImplement closes a task whose pull requests were done
+// before its Implement step ended.
+func closeFactoryTaskAfterImplement(
+	tx *gorm.DB,
+	execution *models.FactoryWorkOrderExecution,
+	run *models.CanvasRun,
+) (*factoryWorkOrderUpdate, error) {
+	workOrder, err := models.FindUnscopedWorkOrder(tx, execution.WorkOrderID)
+	if err != nil {
+		return nil, err
+	}
+	leftColumn, err := models.WorkOrderBoardColumn(tx, workOrder)
+	if err != nil {
+		return nil, err
+	}
+	closed, err := workOrder.CloseAfterImplement(tx, run)
+	if err != nil || !closed {
+		return nil, err
+	}
+	return &factoryWorkOrderUpdate{
+		factoryID:  workOrder.FactoryID,
+		orderID:    workOrder.ID,
+		closed:     true,
+		leftColumn: leftColumn,
+	}, nil
 }
 
 // closeFactoryTaskIntoDone completes the task when its last stage auto-advances.
