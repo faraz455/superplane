@@ -223,7 +223,7 @@ func refreshFactoryPullRequestMergeability(
 	before := storedFactoryPullRequestMergeability(pullRequest)
 	stateBefore := pullRequest.State
 	result, err := syncFactoryPullRequestMergeability(ctx, db, deps, factory, pullRequest)
-	if err != nil {
+	if err != nil && !errors.Is(err, errFactoryPullRequestNotOpen) {
 		return fmt.Errorf("failed to refresh pull request %s: %w", pullRequest.ID, err)
 	}
 	if storedFactoryPullRequestMergeability(pullRequest) != before || pullRequest.State != stateBefore {

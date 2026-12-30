@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/go-github/v84/github"
 	log "github.com/sirupsen/logrus"
 	githubcommon "github.com/superplanehq/superplane/pkg/integrations/github/common"
 	"github.com/superplanehq/superplane/pkg/models"
@@ -18,6 +19,46 @@ type factoryPullRequestCloseResult struct {
 	result     string
 	closed     bool
 	leftColumn string
+	// newlyMerged is true for the one call that changed the pull request to
+	// merged.
+	newlyMerged bool
+}
+
+const (
+	githubClosureSourceWebhook = "vcs_webhook"
+	githubClosureSourceLookup  = "vcs_lookup"
+)
+
+// githubPullRequestClosure says how GitHub closed a pull request.
+type githubPullRequestClosure struct {
+	merged     bool
+	mergedAt   *time.Time
+	closedAt   *time.Time
+	automation *factoryevents.AutomationRef
+	source     string
+}
+
+// githubPullRequestClosureFrom reads the closure from a GitHub lookup. GitHub
+// names only the user who merged, not the user who closed without a merge.
+func githubPullRequestClosureFrom(remote *github.PullRequest) githubPullRequestClosure {
+	closure := githubPullRequestClosure{
+		merged: remote.GetMerged() || remote.MergedAt != nil,
+		source: githubClosureSourceLookup,
+	}
+	if remote.MergedAt != nil {
+		closure.mergedAt = &remote.MergedAt.Time
+	}
+	if remote.ClosedAt != nil {
+		closure.closedAt = &remote.ClosedAt.Time
+	}
+	if user := remote.GetMergedBy(); closure.merged && user != nil {
+		closure.automation = githubUserAutomation(&githubWebhookUser{
+			Login:   user.GetLogin(),
+			HTMLURL: user.GetHTMLURL(),
+			Name:    user.GetName(),
+		})
+	}
+	return closure
 }
 
 func closeFactoryWorkOrdersFromGitHubPullRequestClosed(
@@ -50,7 +91,6 @@ func closeFactoryWorkOrdersFromGitHubPullRequestClosed(
 	factoriesByID := map[string]*models.Factory{}
 	for i := range pullRequests {
 		pullRequest := &pullRequests[i]
-		wasMerged := pullRequest.State == models.FactoryPullRequestStateMerged
 		factory := factoriesByID[pullRequest.FactoryID.String()]
 		if factory == nil {
 			loaded, findErr := models.FindFactory(db, pullRequest.OrganizationID, pullRequest.FactoryID)
@@ -62,66 +102,85 @@ func closeFactoryWorkOrdersFromGitHubPullRequestClosed(
 			factoriesByID[factory.ID.String()] = factory
 		}
 
-		automation := githubCloseAutomation(payload, merged)
-		outcome, err := applyGitHubPullRequestClosed(
-			db,
-			factory,
-			pullRequest,
-			merged,
-			mergedAt,
-			closedAt,
-			automation,
-		)
-		if err != nil {
+		if err := closeFactoryWorkOrderFromGitHub(db, factory, pullRequest, githubPullRequestClosure{
+			merged:     merged,
+			mergedAt:   mergedAt,
+			closedAt:   closedAt,
+			automation: githubCloseAutomation(payload, merged),
+			source:     githubClosureSourceWebhook,
+		}); err != nil {
 			log.WithError(err).Warnf("factory mergeability: failed to close work order for pull request %s", pullRequest.ID)
-			continue
 		}
-		identity := ""
-		if automation != nil {
-			identity = automation.AppName
-		}
-		if merged && !wasMerged {
-			captureExternalFactoryProductEvent(
-				db,
-				factory,
-				pullRequest.WorkOrderID,
-				productanalytics.EventFactoryTaskMerged,
-				productanalytics.StableEventID(productanalytics.EventFactoryTaskMerged, pullRequest.ID.String()),
-				models.ProviderGitHub,
-				identity,
-				productanalytics.Properties{
-					"provider":     models.ProviderGitHub,
-					"merge_source": "vcs_webhook",
-				},
-			)
-		}
-		if outcome == nil || !outcome.closed {
-			continue
-		}
-		if outcome.result == models.FactoryWorkOrderResultPRClosed {
-			captureExternalFactoryProductEvent(
-				db,
-				factory,
-				pullRequest.WorkOrderID,
-				productanalytics.EventFactoryTaskRejected,
-				productanalytics.StableEventID(productanalytics.EventFactoryTaskRejected, pullRequest.WorkOrderID.String(), models.FactoryWorkOrderResultPRClosed),
-				models.ProviderGitHub,
-				identity,
-				productanalytics.Properties{"rejection_source": "pull_request_closed"},
-			)
-		}
-		PublishWorkOrderClosed(
+	}
+}
+
+// closeFactoryWorkOrderFromGitHub records a pull request that GitHub closed.
+// It closes the task when all its pull requests are done. A second call for
+// the same pull request changes and publishes nothing.
+func closeFactoryWorkOrderFromGitHub(
+	db *gorm.DB,
+	factory *models.Factory,
+	pullRequest *models.FactoryPullRequest,
+	closure githubPullRequestClosure,
+) error {
+	outcome, err := applyGitHubPullRequestClosed(
+		db,
+		factory,
+		pullRequest,
+		closure.merged,
+		closure.mergedAt,
+		closure.closedAt,
+		closure.automation,
+	)
+	if err != nil {
+		return err
+	}
+	identity := ""
+	if closure.automation != nil {
+		identity = closure.automation.AppName
+	}
+	if outcome.newlyMerged {
+		captureExternalFactoryProductEvent(
 			db,
-			factory.OrganizationID,
 			factory,
-			outcome.order,
-			nil,
-			outcome.fromState,
-			outcome.result,
-			false,
-			outcome.leftColumn,
+			pullRequest.WorkOrderID,
+			productanalytics.EventFactoryTaskMerged,
+			productanalytics.StableEventID(productanalytics.EventFactoryTaskMerged, pullRequest.ID.String()),
+			models.ProviderGitHub,
+			identity,
+			productanalytics.Properties{
+				"provider":     models.ProviderGitHub,
+				"merge_source": closure.source,
+			},
 		)
 	}
+	if !outcome.closed {
+		return nil
+	}
+	if outcome.result == models.FactoryWorkOrderResultPRClosed {
+		captureExternalFactoryProductEvent(
+			db,
+			factory,
+			pullRequest.WorkOrderID,
+			productanalytics.EventFactoryTaskRejected,
+			productanalytics.StableEventID(productanalytics.EventFactoryTaskRejected, pullRequest.WorkOrderID.String(), models.FactoryWorkOrderResultPRClosed),
+			models.ProviderGitHub,
+			identity,
+			productanalytics.Properties{"rejection_source": "pull_request_closed"},
+		)
+	}
+	PublishWorkOrderClosed(
+		db,
+		factory.OrganizationID,
+		factory,
+		outcome.order,
+		nil,
+		outcome.fromState,
+		outcome.result,
+		false,
+		outcome.leftColumn,
+	)
+	return nil
 }
 
 func applyGitHubPullRequestClosed(
@@ -141,6 +200,7 @@ func applyGitHubPullRequestClosed(
 		if err := pullRequest.LockForUpdate(tx); err != nil {
 			return err
 		}
+		wasMerged := pullRequest.State == models.FactoryPullRequestStateMerged
 		if err := stampFactoryPullRequestClosed(tx, pullRequest, merged, mergedAt, closedAt); err != nil {
 			return err
 		}
@@ -148,6 +208,7 @@ func applyGitHubPullRequestClosed(
 		if err != nil {
 			return err
 		}
+		closed.newlyMerged = merged && !wasMerged
 		outcome = closed
 		return nil
 	})

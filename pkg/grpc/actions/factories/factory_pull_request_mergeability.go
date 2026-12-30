@@ -107,6 +107,13 @@ func evaluateFactoryPullRequestMergeability(
 	if githubPR == nil {
 		return nil, errFactoryPullRequestMissing
 	}
+	if strings.EqualFold(githubPR.GetState(), "closed") {
+		// The webhook for the merge or the close did not arrive.
+		if err := closeFactoryWorkOrderFromGitHub(db, factory, pullRequest, githubPullRequestClosureFrom(githubPR)); err != nil {
+			return nil, fmt.Errorf("record closed pull request: %w", err)
+		}
+		return nil, errFactoryPullRequestNotOpen
+	}
 	result.HeadSHA = githubPR.GetHead().GetSHA()
 	if githubPR.Draft != nil && strings.EqualFold(githubPR.GetState(), "open") {
 		// Keep the pre-fetch mergeability snapshot for the stale-head write guard.

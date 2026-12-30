@@ -850,6 +850,35 @@ func TestGitHubDraftStateIgnoresOlderEventsAndReconcilesLookups(t *testing.T) {
 	}
 }
 
+func TestRefreshFactoryPullRequestMergeabilityRecordsMissedMerge(t *testing.T) {
+	r := support.Setup(t)
+	db := database.DB(t.Context())
+	factory, pullRequest := createOpenGitHubFactoryPullRequest(t, db, r, "acme/app", 98)
+	order, err := factory.FindWorkOrder(db, pullRequest.WorkOrderID)
+	require.NoError(t, err)
+	_, err = order.UpdateStatus(db, models.FactoryWorkOrderStatusUpdate{ToState: models.FactoryWorkOrderStateOpen, Actor: &r.User})
+	require.NoError(t, err)
+	mergedAt := time.Now().UTC().Truncate(time.Second)
+	// GitHub does not say whether a merged pull request is mergeable.
+	stubFactoryGitHub(t, &fakeFactoryGitHub{pullRequest: &github.PullRequest{
+		State:    github.Ptr("closed"),
+		Merged:   github.Ptr(true),
+		MergedAt: &github.Timestamp{Time: mergedAt},
+	}})
+
+	require.NoError(t, refreshFactoryPullRequestMergeability(t.Context(), db, IntakeDependencies{}, factory, pullRequest))
+
+	stored, err := factory.FindPullRequest(db, models.FactoryPullRequestLookup{ID: pullRequest.ID})
+	require.NoError(t, err)
+	assert.Equal(t, models.FactoryPullRequestStateMerged, stored.State)
+	require.NotNil(t, stored.MergedAt)
+	assert.WithinDuration(t, mergedAt, *stored.MergedAt, time.Second)
+	assert.Empty(t, stored.MergeBlockedReason)
+	order, err = factory.FindWorkOrder(db, order.ID)
+	require.NoError(t, err)
+	assert.Equal(t, models.FactoryWorkOrderResultCompleted, order.Result)
+}
+
 func createOpenGitHubFactoryPullRequest(
 	t *testing.T,
 	db *gorm.DB,
