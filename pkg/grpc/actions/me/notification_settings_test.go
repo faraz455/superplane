@@ -31,6 +31,7 @@ func Test__DescribeNotificationSettings(t *testing.T) {
 			pb.NotificationSettings_TYPE_WORK_ORDER_STATUS_NOTE_OWNED,
 			pb.NotificationSettings_TYPE_WORK_ORDER_AGENT_QUESTION,
 			pb.NotificationSettings_TYPE_WORK_ORDER_PLAN_READY,
+			pb.NotificationSettings_TYPE_WORK_ORDER_RUN_FAILED,
 		}, resp.Settings.Workspaces.EventTypes)
 		require.NotNil(t, resp.Settings.Browser)
 		assert.Equal(t, pb.NotificationSettings_WORKSPACE_SCOPE_NONE, resp.Settings.Browser.Scope)
@@ -115,6 +116,20 @@ func Test__UpdateNotificationSettings(t *testing.T) {
 			pb.NotificationSettings_TYPE_WORK_ORDER_AGENT_QUESTION,
 			pb.NotificationSettings_TYPE_WORK_ORDER_PLAN_READY,
 		}, resp.Settings.Workspaces.EventTypes)
+	})
+
+	t.Run("persists the failed run type", func(t *testing.T) {
+		types := []pb.NotificationSettings_Type{pb.NotificationSettings_TYPE_WORK_ORDER_RUN_FAILED}
+		resp, err := UpdateNotificationSettings(ctx, &pb.UpdateNotificationSettingsRequest{
+			Settings: &pb.NotificationSettings{
+				Workspaces: &pb.NotificationSettings_Workspaces{
+					Scope:      pb.NotificationSettings_WORKSPACE_SCOPE_ALL,
+					EventTypes: types,
+				},
+			},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, types, resp.Settings.Workspaces.EventTypes)
 	})
 
 	t.Run("legacy removed type strings load and save without error", func(t *testing.T) {

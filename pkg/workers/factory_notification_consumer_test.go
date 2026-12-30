@@ -372,6 +372,30 @@ func Test__FactoryNotificationConsumer(t *testing.T) {
 		assert.ElementsMatch(t, []string{owner.GetEmail(), creator.GetEmail()}, recipients)
 	})
 
+	t.Run("failed runs have their own setting", func(t *testing.T) {
+		sentToOwner := func(eventTypes ...string) bool {
+			enableNotifications(t, owner.ID, models.UserNotificationSettingsParams{
+				WorkspaceScope: models.NotificationWorkspaceScopeAll, EventTypes: eventTypes,
+			})
+			emailService := services.NewNoopEmailService()
+			consume(t, newConsumer(emailService), messages.FactoryWorkOrderNotificationMessage{
+				OrganizationID: r.Organization.ID.String(),
+				FactoryID:      factoryModel.ID.String(),
+				OrderID:        order.ID.String(),
+				EventType:      factoryevents.EventTypeOrderRunFailed,
+				RunName:        "Implement",
+			})
+			for _, email := range emailService.SentWorkOrderNotificationEmails() {
+				if email.ToEmail == owner.GetEmail() {
+					return true
+				}
+			}
+			return false
+		}
+		assert.False(t, sentToOwner(models.NotificationTypeWorkOrderStatusOwned))
+		assert.True(t, sentToOwner(models.NotificationTypeWorkOrderRunFailed))
+	})
+
 	t.Run("status note setting can be turned off without affecting status changes", func(t *testing.T) {
 		enableNotifications(t, owner.ID, models.UserNotificationSettingsParams{
 			WorkspaceScope: models.NotificationWorkspaceScopeAll,

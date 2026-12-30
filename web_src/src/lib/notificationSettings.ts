@@ -11,6 +11,7 @@ export const NOTIFICATION_SETTINGS_TYPES = [
   "TYPE_WORK_ORDER_STATUS_NOTE_OWNED",
   "TYPE_WORK_ORDER_AGENT_QUESTION",
   "TYPE_WORK_ORDER_PLAN_READY",
+  "TYPE_WORK_ORDER_RUN_FAILED",
 ] as const satisfies readonly Exclude<MeNotificationSettingsType, "TYPE_UNSPECIFIED">[];
 
 export type ConfigurableNotificationType = (typeof NOTIFICATION_SETTINGS_TYPES)[number];
@@ -43,7 +44,7 @@ export const NOTIFICATION_TYPE_OPTIONS: NotificationTypeOption[] = [
   {
     key: "TYPE_WORK_ORDER_STATUS_OWNED",
     label: "Status changes on your tasks",
-    description: "A task you created opens or closes, or one of its runs fails.",
+    description: "A task you created opens or closes.",
   },
   {
     key: "TYPE_WORK_ORDER_STATUS_NOTE_OWNED",
@@ -59,6 +60,11 @@ export const NOTIFICATION_TYPE_OPTIONS: NotificationTypeOption[] = [
     key: "TYPE_WORK_ORDER_PLAN_READY",
     label: "Ready plans on your tasks",
     description: "Refinement finishes and the plan is ready.",
+  },
+  {
+    key: "TYPE_WORK_ORDER_RUN_FAILED",
+    label: "Failed runs on your tasks",
+    description: "A run of a task you created fails, and the task waits for you.",
   },
 ];
 

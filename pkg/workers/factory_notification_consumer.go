@@ -402,10 +402,10 @@ func workOrderNotificationCandidates(
 		}
 	case factory.EventTypeOrderRunFailed:
 		for _, assignee := range order.Assignees {
-			add(assignee.UserID, models.NotificationTypeWorkOrderStatusOwned)
+			add(assignee.UserID, models.NotificationTypeWorkOrderRunFailed)
 		}
 		if order.CreatedByID != nil {
-			add(*order.CreatedByID, models.NotificationTypeWorkOrderStatusOwned)
+			add(*order.CreatedByID, models.NotificationTypeWorkOrderRunFailed)
 		}
 	case factory.EventTypeOrderStatusNoteUpdated:
 		for _, assignee := range order.Assignees {

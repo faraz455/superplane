@@ -49,6 +49,7 @@ export const NotificationsFiltered: Story = {
                   ...defaultNotificationTypeToggles(),
                   TYPE_WORK_ORDER_AGENT_QUESTION: false,
                   TYPE_WORK_ORDER_PLAN_READY: false,
+                  TYPE_WORK_ORDER_RUN_FAILED: false,
                 }),
               },
             ],
