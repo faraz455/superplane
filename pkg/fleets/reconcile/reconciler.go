@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -500,17 +501,22 @@ func (r *Reconciler) deleteTerminatedResources(
 			))
 			continue
 		}
-		if err == nil && runner.State != adminclient.RunnerStateTerminated {
+		stopped := err == nil && runner.State != adminclient.RunnerStateTerminated
+		if stopped && !(allStopped(resources) && r.ownsRunner(runner)) {
 			continue
 		}
 
+		reason := "runner_terminated_or_missing"
+		if stopped {
+			reason = "runner_process_stopped"
+		}
 		deleted := true
 		for _, resource := range resources {
 			r.logAction(
 				"deleting provider resource",
 				slog.String("runner_id", runnerID),
 				slog.String("resource_id", resource.ID),
-				slog.String("reason", "runner_terminated_or_missing"),
+				slog.String("reason", reason),
 			)
 			if err := r.provider.Delete(ctx, resource); err != nil {
 				deleted = false
@@ -524,12 +530,24 @@ func (r *Reconciler) deleteTerminatedResources(
 		}
 		if deleted {
 			delete(resourcesByRunner, runnerID)
+			if stopped {
+				// SuperPlane marks the runner and its task as lost now. Without
+				// this report, it waits until the runner is silent for too long.
+				if err := r.markProviderDeleted(ctx, runnerID); err != nil {
+					deleteErrors = append(deleteErrors, err)
+				}
+				continue
+			}
 			if err := r.confirmSynchronousDeletion(ctx, runner); err != nil {
 				deleteErrors = append(deleteErrors, err)
 			}
 		}
 	}
 	return errors.Join(deleteErrors...)
+}
+
+func allStopped(resources []provider.Resource) bool {
+	return !slices.ContainsFunc(resources, func(resource provider.Resource) bool { return !resource.Stopped })
 }
 
 func (r *Reconciler) confirmSynchronousDeletion(ctx context.Context, runner adminclient.Runner) error {

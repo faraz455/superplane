@@ -148,6 +148,7 @@ func (p *Provider) List(
 			RunnerID:  fields[1],
 			FleetID:   fields[2],
 			State:     fields[3],
+			Stopped:   fields[3] == "exited" || fields[3] == "dead",
 			CreatedAt: time.Time{},
 		})
 	}

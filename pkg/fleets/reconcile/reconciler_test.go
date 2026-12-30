@@ -417,6 +417,34 @@ func TestTerminatedRunnerDeletesTaggedProviderResource(t *testing.T) {
 	}
 }
 
+func TestStoppedContainerReportsItsRunnerAsGone(t *testing.T) {
+	owned := map[string]string{"fleet_manager_id": "manager-a", "runner_provider": "fake"}
+	for name, tc := range map[string]struct {
+		tags    map[string]string
+		stopped bool
+		gone    bool
+	}{
+		"stopped":                  {owned, true, true},
+		"running":                  {owned, false, false},
+		"stopped, another manager": {map[string]string{"fleet_manager_id": "other", "runner_provider": "fake"}, true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			admin := newFakeAdmin()
+			admin.activeRunners = []adminclient.Runner{{ID: "runner-busy", FleetID: "fleet-a", State: adminclient.RunnerStateBusy, Tags: tc.tags}}
+			resourceProvider := &fakeProvider{resources: []provider.Resource{{
+				ID: "resource-busy", RunnerID: "runner-busy", FleetID: "fleet-a", Stopped: tc.stopped,
+			}}}
+			reconciler := newTestReconciler(t, admin, &fakeArtifactResolver{}, resourceProvider, 0, 0)
+			if err := reconciler.Reconcile(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if gone := len(admin.providerDeleted) == 1 && len(resourceProvider.deleted) == 1; gone != tc.gone {
+				t.Fatalf("reported = %v, deleted = %v", admin.providerDeleted, resourceProvider.deleted)
+			}
+		})
+	}
+}
+
 func TestProviderDeletionConfirmation(t *testing.T) {
 	for _, test := range []struct {
 		name           string

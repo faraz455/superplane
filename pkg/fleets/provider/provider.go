@@ -13,6 +13,8 @@ type Resource struct {
 	FleetID   string
 	State     string
 	CreatedAt time.Time
+	// Stopped means that the runner process ended and does not start again.
+	Stopped bool
 }
 
 type RunnerBootstrap struct {

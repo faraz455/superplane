@@ -7,6 +7,19 @@ import (
 	"gorm.io/gorm"
 )
 
+// MarkStopped ends an active runner when Fleet Manager reports that its machine
+// is gone. It returns the running task that is lost with it.
+func (r *Runner) MarkStopped(tx *gorm.DB, now time.Time) (*RunnerTask, error) {
+	switch r.State {
+	case RunnerStateTerminated:
+		return nil, nil
+	case RunnerStateBusy:
+		return r.MarkLost(tx, now, now)
+	default:
+		return nil, r.Terminate(tx, RunnerTerminationConnectionLost)
+	}
+}
+
 // MarkLost returns the running task it ended, if any.
 func (r *Runner) MarkLost(tx *gorm.DB, lastSeenBefore, now time.Time) (*RunnerTask, error) {
 	if r.LastSeenAt == nil ||

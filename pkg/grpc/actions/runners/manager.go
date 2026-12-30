@@ -354,9 +354,10 @@ func (m *RunnerManager) MarkRunnerProviderDeleted(ctx context.Context, fleet *mo
 	}
 
 	var runner *models.Runner
+	var lostTask *models.RunnerTask
 	var logins []models.FactoryCodexConnection
 	err = database.DB(ctx).Transaction(func(tx *gorm.DB) error {
-		runner, err = fleet.FindRunner(tx, runnerID)
+		runner, err = fleet.FindRunner(tx.Clauses(clause.Locking{Strength: "UPDATE"}), runnerID)
 		if err != nil {
 			return err
 		}
@@ -372,7 +373,19 @@ func (m *RunnerManager) MarkRunnerProviderDeleted(ctx context.Context, fleet *mo
 		if err != nil {
 			return err
 		}
-		return runner.MarkProviderDeleted(tx, time.Now())
+		now := time.Now()
+		if !directOrganizationRunner {
+			lostTask, err = runner.MarkStopped(tx, now)
+			if err != nil {
+				return err
+			}
+			if lostTask != nil {
+				if err := models.MarkCodexConnectionUncertain(tx, lostTask.ID, now); err != nil {
+					return err
+				}
+			}
+		}
+		return runner.MarkProviderDeleted(tx, now)
 	})
 	if errors.Is(err, models.ErrRunnerNotFound) {
 		return nil, grpcerrors.NotFound(err, "runner not found")
@@ -381,6 +394,9 @@ func (m *RunnerManager) MarkRunnerProviderDeleted(ctx context.Context, fleet *mo
 		return nil, grpcerrors.FailedPrecondition(err, "runner VM is not confirmed deleted")
 	}
 	messages.PublishCodexConnectionChanges(database.DB(ctx), logins)
+	if lostTask != nil {
+		messages.PublishPlanningRunnerStatus(database.DB(ctx), lostTask)
+	}
 	return runner, nil
 }
 

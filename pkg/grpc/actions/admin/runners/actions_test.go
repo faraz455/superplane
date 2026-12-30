@@ -189,6 +189,46 @@ func TestRunnerProviderOwnershipSurvivesRegistrationAndFencesDeletion(t *testing
 	assert.Equal(t, codes.FailedPrecondition, grpcerrors.Code(err))
 }
 
+func TestDeletedMachineLosesItsRunnerAndTask(t *testing.T) {
+	r := support.Setup(t)
+	db := database.DB(t.Context())
+	fleet := createTestFleet(t, models.RunnerFleetScopeInstallation, nil)
+	service := newTestRunnerService()
+	for _, state := range []string{models.RunnerStateBusy, models.RunnerStateIdle, models.RunnerStatePending} {
+		t.Run(state, func(t *testing.T) {
+			created, err := service.CreateRunner(t.Context(), &pb.CreateRunnerRequest{
+				FleetId: fleet.Slug, Ephemeral: true, FleetManagerId: "manager-a", Provider: "docker",
+			})
+			require.NoError(t, err)
+			runner, err := models.FindRunner(db, uuid.MustParse(created.Runner.Id))
+			require.NoError(t, err)
+			require.NoError(t, db.Model(runner).Updates(map[string]any{"state": models.RunnerStateIdle, "last_seen_at": time.Now()}).Error)
+			task := &models.RunnerTask{ID: uuid.New(), OrganizationID: r.Organization.ID, FleetID: fleet.ID,
+				Backend: models.RunnerTaskBackendIntegrated, State: models.RunnerTaskStateQueued, PayloadCiphertext: []byte("encrypted"), QueuedAt: time.Now()}
+			require.NoError(t, db.Create(task).Error)
+			require.NoError(t, task.Reserve(db, runner.ID))
+			wanted := models.RunnerTaskStateQueued
+			switch state {
+			case models.RunnerStateBusy:
+				require.NoError(t, task.Start(db, runner, "test", time.Now()))
+				wanted = models.RunnerTaskStateLost
+			case models.RunnerStatePending:
+				require.NoError(t, db.Model(runner).Updates(map[string]any{"state": state, "last_seen_at": nil}).Error)
+			}
+
+			marked, err := service.MarkRunnerProviderDeleted(t.Context(), &pb.MarkRunnerProviderDeletedRequest{
+				FleetId: fleet.Slug, RunnerId: runner.ID.String(), FleetManagerId: "manager-a", Provider: "docker",
+			})
+			require.NoError(t, err)
+			assert.Equal(t, models.RunnerStateTerminated, marked.Runner.State)
+			assert.NotNil(t, marked.Runner.ProviderDeletedAt)
+			reloaded, err := models.FindRunnerTask(db, task.ID)
+			require.NoError(t, err)
+			assert.Equal(t, wanted, reloaded.State)
+		})
+	}
+}
+
 func TestCreateGenericInstallationRunnerMustBeEphemeral(t *testing.T) {
 	support.Setup(t)
 	fleet := createTestFleet(t, models.RunnerFleetScopeInstallation, nil)

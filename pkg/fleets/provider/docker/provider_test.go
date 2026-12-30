@@ -57,7 +57,7 @@ func (f *fakeCommandRunner) RunWithInput(_ context.Context, input io.Reader, arg
 func TestProviderLifecycle(t *testing.T) {
 	commands := &fakeCommandRunner{
 		outputs: [][]byte{
-			[]byte("container-1\trunner-1\te1-large-amd64\trunning\tcoolify\n"),
+			[]byte("container-1\trunner-1\te1-large-amd64\trunning\tcoolify\ncontainer-0\trunner-0\te1-large-amd64\texited\tcoolify\n"),
 			[]byte("container-2\n"),
 			nil,
 		},
@@ -77,7 +77,7 @@ func TestProviderLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(resources) != 1 || resources[0].RunnerID != "runner-1" {
+	if len(resources) != 2 || resources[0].RunnerID != "runner-1" || resources[0].Stopped || !resources[1].Stopped {
 		t.Fatalf("resources = %#v", resources)
 	}
 	ownedArgs := strings.Join(commands.calls[0].args, " ")
