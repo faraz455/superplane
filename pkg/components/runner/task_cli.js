@@ -6,7 +6,7 @@ const path = require("node:path");
 const { createClient } = require("./superplane_mcp/client");
 const registry = require("./superplane_mcp/registry");
 const integrations = require("./superplane_mcp/modules/integrations");
-const { saveWork } = require("./superplane_mcp/modules/pull_requests");
+const { checkPublished, saveWork } = require("./superplane_mcp/modules/pull_requests");
 const { checkVerification } = require("./superplane_mcp/modules/verification");
 
 const labelFlags = ["name", "title", "key"];
@@ -243,6 +243,14 @@ const COMMANDS = [
     line: savedWorkLines,
   },
   {
+    // Only for the last step, so agents get no tool for it.
+    words: ["task", "work", "check"],
+    usage: "superplane task work check",
+    flags: [],
+    run: (_input, client) => checkWork(client),
+    line: (result) => result.summary,
+  },
+  {
     words: ["task", "pr", "review-candidates"],
     usage: "superplane task pr review-candidates [--pull-request-id ID]",
     flags: ["pull-request-id"],
@@ -411,6 +419,17 @@ function pullRequestInput(input) {
   if (bodyFile) prepared.body = readText(bodyFile);
   if (prepared.directory) prepared.directory = path.resolve(prepared.directory);
   return prepared;
+}
+
+// checkWork fails when the pull requests do not show the work of the task, or
+// when they show code that nobody verified.
+async function checkWork(client) {
+  const { published } = await checkPublished(client);
+  if (!published.length) {
+    throw new Error("No repository has new commits, so the task has no pull request.");
+  }
+  checkVerification(client.env);
+  return { summary: `The pull requests show the verified work: ${published.join(", ")}.` };
 }
 
 function savedWorkLines({ saved, failed }) {

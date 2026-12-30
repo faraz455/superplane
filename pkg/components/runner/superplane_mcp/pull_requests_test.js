@@ -9,7 +9,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const registry = require("./registry");
-const { openPullRequest, saveWork } = require("./modules/pull_requests");
+const { checkPublished, openPullRequest, saveWork } = require("./modules/pull_requests");
 
 function call(name, input, client) {
   return registry.findTool(name).handler(input, client);
@@ -188,21 +188,35 @@ test("saveWork pushes the branches that have commits and records them", async ()
   ]);
 });
 
-test("open_pull_request saves the last error until an attempt succeeds", async () => {
-  const { root, env, checkout } = workspace("repo", { BASE: "main" });
-  const lastError = () => fs.readFileSync(path.join(root, "pull_request_error"), "utf8");
-  run(checkout, ["checkout", "-b", "feature"], env);
-  fs.writeFileSync(path.join(checkout, "change.txt"), "change\n");
-  const refused = Object.assign(new Error("GitHub rejected the pull request: Resource not accessible"), { status: 403 });
+test("checkPublished needs a current pull request for every changed repository", async () => {
+  const { root, env, origin, checkout } = workspace("repo", { BASE: "main" });
+  const web = path.join(root, "context", "acme", "web");
+  fs.mkdirSync(path.dirname(web), { recursive: true });
+  run(root, ["clone", origin, web], env);
+  const empty = path.join(root, "context", "acme", "empty");
+  run(root, ["init", "--quiet", empty], env);
+  const client = recordingClient(env);
+  assert.deepEqual(await checkPublished(client), { published: [] });
 
+  run(checkout, ["checkout", "-b", "feature"], env);
+  run(checkout, ["commit", "--allow-empty", "-m", "change"], env);
+  run(web, ["checkout", "-b", "feature-web"], env);
+  run(web, ["commit", "--allow-empty", "-m", "change"], env);
+  await assert.rejects(checkPublished(client), /repo has new commits but no pull request\.\ncontext\/acme\/web has new commits/);
+
+  const refused = Object.assign(new Error("GitHub rejected the pull request: Resource not accessible"), { status: 403 });
   await assert.rejects(
     call("open_pull_request", { title: "Change" }, { env, request: async () => { throw refused; } }),
     /Resource not accessible A retry will not help/,
   );
-  assert.match(lastError(), /^GitHub rejected the pull request: Resource not accessible/);
+  await call("open_pull_request", { title: "Change web", directory: "context/acme/web" }, client);
+  await assert.rejects(checkPublished(client), /^Error: repo: GitHub rejected the pull request: Resource not accessible A retry will not help/);
 
-  await call("open_pull_request", { title: "Change" }, recordingClient(env));
-  assert.equal(lastError(), "");
+  await call("open_pull_request", { title: "Change" }, client);
+  assert.deepEqual(await checkPublished(client), { published: ["repo", "context/acme/web"] });
+
+  run(checkout, ["commit", "--allow-empty", "-m", "late change"], env);
+  await assert.rejects(checkPublished(client), /repo has commits that its pull request does not have/);
 });
 
 test("open_pull_request fails at once when git has no credential for the remote", async (t) => {

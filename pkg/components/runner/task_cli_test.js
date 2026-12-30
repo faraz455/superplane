@@ -469,6 +469,8 @@ test("task help lists a command for every global tool", async () => {
     "superplane task pr open",
     "superplane task pr list",
     "superplane task pr check",
+    "superplane task work save",
+    "superplane task work check",
     "superplane task move",
     "superplane task attach",
   ]) {

@@ -50,6 +50,18 @@ function report(results, env) {
   return registry.findTool("report_verification").handler({ results }, client).then((result) => ({ result, requests }));
 }
 
+test("a repository without commits does not stop the report", async () => {
+  const { env, other } = workspace();
+  const empty = path.join(path.dirname(other), "empty");
+  fs.mkdirSync(empty);
+  git(empty, "init", "--quiet");
+
+  const { result } = await report([PASSED], env);
+
+  assert.equal(result.status, "reported");
+  assert.equal(checkVerification(env).status, "verified");
+});
+
 test("report_verification publishes a report and a check", async () => {
   const { env, primary } = workspace();
   const head = git(primary, "rev-parse", "HEAD");

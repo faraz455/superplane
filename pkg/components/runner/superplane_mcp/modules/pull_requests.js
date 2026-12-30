@@ -4,6 +4,7 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { SuperPlaneError } = require("../errors");
+const { writeJSONAtomically } = require("./files");
 
 const LEFTOVER_COMMIT_MESSAGE = "chore: include remaining changes";
 const MAX_TITLE_LENGTH = 256;
@@ -184,17 +185,28 @@ async function commitLeftovers(directory, env, timeouts) {
   await gitOutput(directory, ["commit", "-s", "-m", LEFTOVER_COMMIT_MESSAGE], env, timeouts.local);
 }
 
-const LAST_ERROR_FILE = "pull_request_error";
+const RECORDS_FILE = "pull_requests.json";
 
-// saveLastError keeps why the last attempt failed. A later step of the task
-// shows it when the task has no pull request.
-function saveLastError(env, message) {
-  const taskDir = String(env.SUPERPLANE_TASK_DIR || "").trim();
-  if (!taskDir) return;
+function recordsPath(env) {
+  return path.join(String(env.SUPERPLANE_TASK_DIR || "").trim(), RECORDS_FILE);
+}
+
+function readRecords(env) {
   try {
-    fs.writeFileSync(path.join(taskDir, LAST_ERROR_FILE), message ? `${message}\n` : "");
+    return JSON.parse(fs.readFileSync(recordsPath(env), "utf8"));
   } catch (_error) {
-    // The agent still gets the error from the tool.
+    return {};
+  }
+}
+
+// saveRecord keeps the result of the last attempt for each repository. A
+// later step of the task checks that every changed repository has a pull
+// request.
+function saveRecord(env, repository, record) {
+  try {
+    writeJSONAtomically(recordsPath(env), { ...readRecords(env), [repository]: record });
+  } catch (_error) {
+    // The agent still gets the result from the tool.
   }
 }
 
@@ -203,23 +215,24 @@ function saveLastError(env, message) {
  * asks SuperPlane to open or update its pull request on this task.
  */
 async function openPullRequest(input, client, timeouts = DEFAULT_TIMEOUTS) {
+  const title = text(input, "title");
+  if (!title) throw new Error("title is required");
+  if (title.length > MAX_TITLE_LENGTH) throw new Error(`title must be at most ${MAX_TITLE_LENGTH} characters`);
+  const { directory, primary } = repositoryDirectory(input, client.env);
+  const name = path.relative(workspaceRoot(client.env), directory);
   try {
-    const pullRequest = await publishPullRequest(input, client, timeouts);
-    saveLastError(client.env, "");
+    const pullRequest = await publishPullRequest({ ...input, title }, { directory, primary }, client, timeouts);
+    const commit = await gitOutput(directory, ["rev-parse", "HEAD"], client.env, timeouts.local);
+    saveRecord(client.env, name, { commit });
     return pullRequest;
   } catch (error) {
-    saveLastError(client.env, error.message);
+    saveRecord(client.env, name, { error: error.message });
     throw error;
   }
 }
 
-async function publishPullRequest(input, client, timeouts) {
+async function publishPullRequest(input, { directory, primary }, client, timeouts) {
   const env = client.env;
-  const title = text(input, "title");
-  if (!title) throw new Error("title is required");
-  if (title.length > MAX_TITLE_LENGTH) throw new Error(`title must be at most ${MAX_TITLE_LENGTH} characters`);
-
-  const { directory, primary } = repositoryDirectory(input, env);
   const head = await gitOutput(directory, ["rev-parse", "--abbrev-ref", "HEAD"], env, timeouts.local);
   if (!head || head === "HEAD") throw new Error("check out a branch first");
   const base = await baseBranch(input, directory, primary, env, timeouts);
@@ -237,9 +250,9 @@ async function publishPullRequest(input, client, timeouts) {
       repository,
       head,
       base,
-      title,
-      body: String((input && input.body) || ""),
-      draft: (input && input.draft === true) || String(env.DRAFT_PULL_REQUESTS || "").trim() === "true",
+      title: input.title,
+      body: String(input.body || ""),
+      draft: input.draft === true || String(env.DRAFT_PULL_REQUESTS || "").trim() === "true",
     });
   } catch (error) {
     throw withRetryAdvice(error);
@@ -269,20 +282,53 @@ async function saveWork(client, timeouts = SAVE_TIMEOUTS) {
   return { saved, failed };
 }
 
+// newCommits counts the commits that the remote base branch does not have. A
+// repository without commits has none. The branch is empty when none is
+// checked out.
+async function newCommits(directory, primary, env, timeouts) {
+  const head = await git(directory, ["rev-parse", "--verify", "--quiet", "HEAD"], env, timeouts.local);
+  if (head.status !== 0) return { branch: "", base: "", commit: "", ahead: 0 };
+  const branch = await git(directory, ["symbolic-ref", "-q", "--short", "HEAD"], env, timeouts.local);
+  const base = await baseBranch({}, directory, primary, env, timeouts);
+  await ensureRemoteBase(directory, base, env, timeouts);
+  const ahead = Number(await gitOutput(directory, ["rev-list", "--count", `origin/${base}..HEAD`], env, timeouts.local));
+  return { branch: branch.status === 0 ? branch.stdout : "", base, commit: head.stdout, ahead };
+}
+
+/**
+ * checkPublished fails when a repository has new commits and its pull request
+ * is missing, was refused, or shows an older commit.
+ */
+async function checkPublished(client, timeouts = DEFAULT_TIMEOUTS) {
+  const env = client.env;
+  const records = readRecords(env);
+  const problems = [];
+  const published = [];
+  for (const name of repositoryDirectories(env)) {
+    const { directory, primary } = repositoryDirectory({ directory: name }, env);
+    const { commit, ahead } = await newCommits(directory, primary, env, timeouts);
+    if (!ahead) continue;
+    const record = records[name];
+    if (!record) problems.push(`${name} has new commits but no pull request.`);
+    else if (record.error) problems.push(`${name}: ${record.error}`);
+    else if (record.commit !== commit) problems.push(`${name} has commits that its pull request does not have.`);
+    else published.push(name);
+  }
+  if (problems.length) {
+    throw new Error([...problems, "Call open_pull_request for each of these repositories."].join("\n"));
+  }
+  return { published };
+}
+
 async function saveBranch(requested, client, timeouts) {
   const env = client.env;
   const { directory, primary } = repositoryDirectory({ directory: requested }, env);
-  const branch = await git(directory, ["symbolic-ref", "-q", "--short", "HEAD"], env, timeouts.local);
-  if (branch.status !== 0) return "";
-  const base = await baseBranch({}, directory, primary, env, timeouts);
-  if (branch.stdout === base) return "";
-  await ensureRemoteBase(directory, base, env, timeouts);
-  const ahead = Number(await gitOutput(directory, ["rev-list", "--count", `origin/${base}..HEAD`], env, timeouts.local));
-  if (!ahead) return "";
+  const { branch, base, ahead } = await newCommits(directory, primary, env, timeouts);
+  if (!ahead || !branch || branch === base) return "";
   await gitOutput(directory, ["push", "-u", "origin", "HEAD"], env, timeouts.push);
   const repository = await remoteRepository(directory, env, timeouts);
-  await client.request("POST", "/api/v1/runner/task/branches", { repository, branch: branch.stdout });
-  return branch.stdout;
+  await client.request("POST", "/api/v1/runner/task/branches", { repository, branch });
+  return branch;
 }
 
 async function listPullRequests(_input, client) {
@@ -360,6 +406,7 @@ const githubTools = [
 ];
 
 module.exports = {
+  checkPublished,
   tools: [OPEN_PULL_REQUEST, LIST_PULL_REQUESTS, ...githubTools],
   openPullRequest,
   repositoryDirectories,

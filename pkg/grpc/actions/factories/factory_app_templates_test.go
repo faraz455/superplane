@@ -178,8 +178,7 @@ func TestMaterializeMultiRepoImplementationTemplate(t *testing.T) {
 	assert.Contains(t, first["command"], "git push --dry-run")
 	assert.Contains(t, first["command"], "superplane task pr check")
 	checkCommand, _ := implementationStep(t, agent, "Check pull requests")["command"].(string)
-	assert.Contains(t, checkCommand, "superplane task pr list")
-	assert.Contains(t, checkCommand, "$SUPERPLANE_TASK_DIR/pull_request_error")
+	assert.Contains(t, checkCommand, "superplane task work check || exit 1")
 	assert.Contains(t, findYAMLNode(t, canvas, "add-run-error").Configuration["message"], "previous().data.error")
 	assert.NotContains(t, strings.ReplaceAll(result.canvasYAML, "git push --dry-run", ""), "git push")
 	for _, component := range []string{"github.findPullRequest", "github.createPullRequest", "github.updatePullRequest", "addPullRequest", "addWorkOrderArtifact"} {

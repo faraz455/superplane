@@ -65,15 +65,26 @@ function git(directory, args) {
   return execFileSync("git", args, { cwd: directory, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 30000 }).trim();
 }
 
+function headCommit(directory) {
+  try {
+    return git(directory, ["rev-parse", "--verify", "--quiet", "HEAD"]);
+  } catch (_error) {
+    return "";
+  }
+}
+
 // repositoryStates returns the commit of every workspace repository, so a
-// report counts only for the code that it describes.
+// report counts only for the code that it describes. A repository that has no
+// commits is not part of the work.
 function repositoryStates(env) {
   const root = workspaceRoot(env);
   const states = {};
   for (const name of repositoryDirectories(env)) {
     const directory = path.join(root, name);
+    const commit = headCommit(directory);
+    if (!commit) continue;
     states[name] = {
-      commit: git(directory, ["rev-parse", "HEAD"]),
+      commit,
       dirty: git(directory, ["status", "--porcelain"]) !== "",
     };
   }
