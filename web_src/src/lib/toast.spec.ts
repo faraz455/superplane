@@ -19,6 +19,13 @@ describe("toast", () => {
     showSuccessToast("success");
 
     expect(toastMock.error).toHaveBeenCalledWith("error");
-    expect(toastMock.success).toHaveBeenCalledWith("success");
+    expect(toastMock.success).toHaveBeenCalledWith("success", undefined);
+  });
+
+  it("passes the button for the next step to sonner", () => {
+    const action = { label: "Open", onClick: vi.fn() };
+    showSuccessToast("Task created", { action });
+
+    expect(toastMock.success).toHaveBeenLastCalledWith("Task created", { action });
   });
 });
