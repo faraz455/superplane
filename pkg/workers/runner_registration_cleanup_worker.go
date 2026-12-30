@@ -17,9 +17,19 @@ const runnerRegistrationCleanupBatchSize = 100
 const terminatedRunnerCredentialRetryWindow = 24 * time.Hour
 const runnerConnectionLossTimeout = 15 * time.Minute
 
+// The database keeps the last contact of a runner in wall clock time. That time
+// passes while the host sleeps or this process is stopped, but no runner can
+// report then. Runners need a moment to report again before they count as lost.
+const runnerContactGap = time.Minute
+const runnerContactGrace = 2 * time.Minute
+
 type RunnerCleanupWorker struct {
 	interval time.Duration
 	logger   *log.Entry
+
+	lastTick       time.Time
+	contactGrace   time.Time
+	waitForContact bool
 }
 
 func NewRunnerCleanupWorker(interval time.Duration) *RunnerCleanupWorker {
@@ -38,11 +48,23 @@ func (w *RunnerCleanupWorker) Start(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			w.waitForContact = !w.runnersCouldReport(time.Now())
 			if err := w.Process(); err != nil {
 				w.logger.WithError(err).Error("Failed to clean up runner registrations")
 			}
 		}
 	}
+}
+
+// runnersCouldReport is false for a short time after the first tick and after
+// a gap between two ticks.
+func (w *RunnerCleanupWorker) runnersCouldReport(now time.Time) bool {
+	now = now.Round(0) // Compare the wall clock. The monotonic clock stops during sleep.
+	if w.lastTick.IsZero() || now.Sub(w.lastTick) > runnerContactGap {
+		w.contactGrace = now.Add(runnerContactGrace)
+	}
+	w.lastTick = now
+	return !now.Before(w.contactGrace)
 }
 
 func (w *RunnerCleanupWorker) Process() error {
@@ -87,52 +109,9 @@ func (w *RunnerCleanupWorker) Process() error {
 			messages.PublishPlanningRunnerStatus(database.DB(context.Background()), releasedTask)
 		}
 	}
-	staleRunners, err := models.ListStaleRunners(
-		database.Conn(),
-		now.Add(-runnerConnectionLossTimeout),
-		runnerRegistrationCleanupBatchSize,
-	)
-	if err != nil {
-		return err
-	}
-	for _, staleRunner := range staleRunners {
-		var lostRunningTask *models.RunnerTask
-		var lostTask *models.RunnerTask
-		err := database.Conn().Transaction(func(tx *gorm.DB) error {
-			runner, err := models.LockRunner(tx, staleRunner.ID)
-			if errors.Is(err, models.ErrRunnerNotFound) {
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			lostTask, err = runner.FindActiveTask(tx)
-			if err != nil && !errors.Is(err, models.ErrRunnerTaskNotFound) {
-				return err
-			}
-			lostRunningTask, err = runner.MarkLost(tx, now.Add(-runnerConnectionLossTimeout), now)
-			if runner.State != models.RunnerStateTerminated {
-				lostTask = nil
-			}
-			if err != nil {
-				return err
-			}
-			if lostRunningTask != nil {
-				return models.MarkCodexConnectionUncertain(tx, lostRunningTask.ID, now)
-			}
-			return nil
-		})
-		if err != nil {
-			w.logger.WithError(err).
-				WithField("runner_id", staleRunner.ID).
-				Error("Failed to mark disconnected runner as lost")
-			continue
-		}
-		if lostTask != nil {
-			messages.PublishPlanningRunnerStatus(database.DB(context.Background()), lostTask)
-		}
-		if lostRunningTask != nil && telemetry.MetricsEnabled() {
-			telemetry.RecordRunnerTaskExecutionDuration(context.Background(), lostRunningTask, staleRunner.FleetSlug, staleRunner.FleetScope)
+	if !w.waitForContact {
+		if err := w.markLostRunners(now); err != nil {
+			return err
 		}
 	}
 	if err := models.RevokeTerminatedRunnerCredentials(
@@ -208,5 +187,57 @@ func (w *RunnerCleanupWorker) Process() error {
 		return err
 	}
 	messages.PublishCodexConnectionChanges(database.DB(context.Background()), logins)
+	return nil
+}
+
+func (w *RunnerCleanupWorker) markLostRunners(now time.Time) error {
+	staleRunners, err := models.ListStaleRunners(
+		database.Conn(),
+		now.Add(-runnerConnectionLossTimeout),
+		runnerRegistrationCleanupBatchSize,
+	)
+	if err != nil {
+		return err
+	}
+	for _, staleRunner := range staleRunners {
+		var lostRunningTask *models.RunnerTask
+		var lostTask *models.RunnerTask
+		err := database.Conn().Transaction(func(tx *gorm.DB) error {
+			runner, err := models.LockRunner(tx, staleRunner.ID)
+			if errors.Is(err, models.ErrRunnerNotFound) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			lostTask, err = runner.FindActiveTask(tx)
+			if err != nil && !errors.Is(err, models.ErrRunnerTaskNotFound) {
+				return err
+			}
+			lostRunningTask, err = runner.MarkLost(tx, now.Add(-runnerConnectionLossTimeout), now)
+			if runner.State != models.RunnerStateTerminated {
+				lostTask = nil
+			}
+			if err != nil {
+				return err
+			}
+			if lostRunningTask != nil {
+				return models.MarkCodexConnectionUncertain(tx, lostRunningTask.ID, now)
+			}
+			return nil
+		})
+		if err != nil {
+			w.logger.WithError(err).
+				WithField("runner_id", staleRunner.ID).
+				Error("Failed to mark disconnected runner as lost")
+			continue
+		}
+		if lostTask != nil {
+			messages.PublishPlanningRunnerStatus(database.DB(context.Background()), lostTask)
+		}
+		if lostRunningTask != nil && telemetry.MetricsEnabled() {
+			telemetry.RecordRunnerTaskExecutionDuration(context.Background(), lostRunningTask, staleRunner.FleetSlug, staleRunner.FleetScope)
+		}
+	}
 	return nil
 }

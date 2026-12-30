@@ -1,6 +1,7 @@
 package workers
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -49,6 +50,50 @@ func TestRunnerCleanupContinuesAfterClaudeRevocationFails(t *testing.T) {
 	updatedCodex, err := models.FindFactoryCodexConnectionByID(db, codex.ID)
 	require.NoError(t, err)
 	assert.Nil(t, updatedCodex.RevocationPendingAt)
+}
+
+func TestRunnerCleanupWaitsForContactAfterAClockGap(t *testing.T) {
+	support.Setup(t)
+	db := database.DB(t.Context())
+	fleet := models.DefaultInstallationRunnerFleets("test")[0]
+	fleet.Slug = support.RandomName("cleanup")
+	require.NoError(t, fleet.Create(db))
+	lastSeen := time.Now().Add(-runnerConnectionLossTimeout - time.Minute)
+	runner := &models.Runner{ID: uuid.New(), FleetID: fleet.ID, State: models.RunnerStateIdle, RunnerVersion: "test", LastSeenAt: &lastSeen}
+	require.NoError(t, db.Create(runner).Error)
+
+	// The host slept: the last tick is long ago, and the runner could not report.
+	worker := NewRunnerCleanupWorker(10 * time.Millisecond)
+	worker.lastTick = time.Now().Add(-time.Hour)
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	worker.Start(ctx)
+	require.NoError(t, db.First(runner, "id = ?", runner.ID).Error)
+	assert.Equal(t, models.RunnerStateIdle, runner.State)
+
+	// The runner is still silent after the grace period.
+	worker.contactGrace = time.Now()
+	ctx, cancel = context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	worker.Start(ctx)
+	require.NoError(t, db.First(runner, "id = ?", runner.ID).Error)
+	assert.Equal(t, models.RunnerStateTerminated, runner.State)
+}
+
+func TestRunnersCouldReport(t *testing.T) {
+	worker := NewRunnerCleanupWorker(5 * time.Second)
+	now := time.Now()
+	assert.False(t, worker.runnersCouldReport(now), "the process has just started")
+	for elapsed := 5 * time.Second; elapsed < runnerContactGrace; elapsed += 5 * time.Second {
+		assert.False(t, worker.runnersCouldReport(now.Add(elapsed)))
+	}
+	now = now.Add(runnerContactGrace)
+	assert.True(t, worker.runnersCouldReport(now))
+	assert.True(t, worker.runnersCouldReport(now.Add(5*time.Second)))
+
+	now = now.Add(time.Hour)
+	assert.False(t, worker.runnersCouldReport(now), "the host slept")
+	assert.False(t, worker.runnersCouldReport(now.Add(5*time.Second)))
 }
 
 func TestRunnerCleanupRefreshesQueuedPlanningAfterCapacityRelease(t *testing.T) {
