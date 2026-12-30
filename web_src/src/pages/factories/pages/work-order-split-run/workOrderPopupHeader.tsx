@@ -1,6 +1,7 @@
 import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import type { FactoriesFactoryPullRequest } from "@/api-client";
 import { PopupHeader } from "../work-order-popup-redesign/popupShared";
 import { LiveOwnerTimeCostRow } from "./LiveOwnerTimeCostRow";
 import { PlanningHeaderSpendCollector } from "./PlanningHeaderSpendCollector";
@@ -73,6 +74,7 @@ export function AnalysisPopupHeader({
   onArchive,
   footerBusy,
   reviewActions,
+  pullRequests,
   showOwnerRow,
   planningSpend,
   views,
@@ -91,6 +93,7 @@ export function AnalysisPopupHeader({
   onArchive?: () => void;
   footerBusy: boolean;
   reviewActions: ReactNode;
+  pullRequests?: FactoriesFactoryPullRequest[];
   /** The unified view moves owner and spend into the summary panel. */
   showOwnerRow: boolean;
   planningSpend?: {
@@ -116,6 +119,7 @@ export function AnalysisPopupHeader({
           onArchive={showsArchive(fixture.footer) ? onArchive : undefined}
           archiveBusy={footerBusy}
           taskActions={reviewActions}
+          pullRequests={pullRequests}
         />
       }
       accessory={views}

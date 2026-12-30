@@ -17,6 +17,12 @@ describe("closeTaskConfirmCopy", () => {
     );
   });
 
+  it("says that Archive leaves an open pull request open and where to restore the task", () => {
+    const { description } = closeTaskConfirmCopy("archive", [OPEN]);
+    expect(description).toContain("Pull request #11 stays open. SuperPlane does not close it.");
+    expect(description).toContain("open Archived tasks in the board menu");
+  });
+
   it("does not mention pull requests when none is open", () => {
     expect(closeTaskConfirmCopy("approve", [MERGED]).description).not.toContain("ull request");
     expect(closeTaskConfirmCopy("reject").description).not.toContain("ull request");

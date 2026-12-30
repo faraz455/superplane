@@ -78,6 +78,39 @@ func Test__SendWorkOrderToBacklog(t *testing.T) {
 		assert.Equal(t, "", reloaded.Result)
 	})
 
+	t.Run("restores an archived task that only the archived list shows", func(t *testing.T) {
+		factory := newFactory(t)
+		order, err := factory.CreateWorkOrder(db, "Archived by mistake", "", &r.User, nil, nil)
+		require.NoError(t, err)
+		_, err = order.UpdateStatus(db, models.FactoryWorkOrderStatusUpdate{
+			ToState: models.FactoryWorkOrderStateClosed,
+			Result:  models.FactoryWorkOrderResultArchived,
+			Actor:   &r.User,
+		})
+		require.NoError(t, err)
+
+		archived, err := ListWorkOrders(ctx, orgID, &pb.ListWorkOrdersRequest{
+			FactoryId:       factory.ID.String(),
+			States:          []pb.WorkOrder_State{pb.WorkOrder_STATE_CLOSED},
+			Results:         []pb.WorkOrder_Result{pb.WorkOrder_RESULT_ARCHIVED},
+			IncludeArchived: true,
+		})
+		require.NoError(t, err)
+		require.Len(t, archived.GetOrders(), 1)
+		assert.Equal(t, order.ID.String(), archived.GetOrders()[0].GetId())
+
+		_, err = SendWorkOrderToBacklog(ctx, IntakeDependencies{}, orgID, &pb.SendWorkOrderToBacklogRequest{
+			FactoryId: factory.ID.String(),
+			OrderId:   order.ID.String(),
+		})
+		require.NoError(t, err)
+
+		listed, err := ListWorkOrders(ctx, orgID, &pb.ListWorkOrdersRequest{FactoryId: factory.ID.String()})
+		require.NoError(t, err)
+		require.Len(t, listed.GetOrders(), 1)
+		assert.Equal(t, pb.WorkOrder_STATE_DRAFT, listed.GetOrders()[0].GetState())
+	})
+
 	t.Run("rejects an open task", func(t *testing.T) {
 		factory := newFactory(t)
 		order, err := factory.CreateWorkOrder(db, "Still open", "", &r.User, nil, nil)

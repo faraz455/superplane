@@ -130,6 +130,7 @@ type BoardPaging = {
   open: BoardColumnPaging;
   done: BoardColumnPaging;
 };
+import { ArchivedTasksDialog } from "./ArchivedTasksDialog";
 import { LineBoardViewMenu } from "./LineBoardViewMenu";
 import { AddLineStageDialog } from "./AddLineStageDialog";
 import {
@@ -1160,9 +1161,18 @@ function LineDetailHeader({
   const visibleFilterCount =
     countWorkOrderFilters(visibleWorkOrderFilters(state.filters, showPullRequestMerge)) - state.filters.lineIds.length;
   const subscription = useWorkspaceSubscription(factory?.onboarding);
+  const { canAct } = usePermissions();
+  const [archivedOpen, setArchivedOpen] = useState(false);
 
   return (
     <>
+      <ArchivedTasksDialog
+        open={archivedOpen}
+        onOpenChange={setArchivedOpen}
+        organizationId={organizationId}
+        factoryId={factory?.id ?? ""}
+        canRestore={canAct("work_orders", "update")}
+      />
       <WorkspacePageHeader
         className={factorySectionHeaderClassName}
         data-testid="lines-detail-header"
@@ -1210,6 +1220,7 @@ function LineDetailHeader({
               colorView={colorView}
               onColorViewChange={onColorViewChange}
               onEditStages={onEditStages}
+              onOpenArchivedTasks={() => setArchivedOpen(true)}
             />
             {onOpenFactoryEditor && (
               <Button type="button" size="sm" variant="outline" onClick={onOpenFactoryEditor}>

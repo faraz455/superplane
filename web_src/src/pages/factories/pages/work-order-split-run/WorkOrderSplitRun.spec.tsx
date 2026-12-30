@@ -2203,6 +2203,7 @@ describe("WorkOrderSplitRunPopup", () => {
     });
 
     await user.click(screen.getByTestId("popup-work-order-archive-button"));
+    await user.click(await screen.findByRole("button", { name: "Archive task" }));
 
     await waitFor(() => {
       expect(closeMutateAsync).toHaveBeenCalledWith({ orderId: OPEN_WORK_ORDER.id, result: "RESULT_ARCHIVED" });

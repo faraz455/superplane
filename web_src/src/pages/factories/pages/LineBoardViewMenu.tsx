@@ -10,7 +10,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/ui/dropdownMenu";
-import { Check, Columns3, Settings } from "lucide-react";
+import { Archive, Check, Columns3, Settings } from "lucide-react";
 
 import type { ColumnAutomationView } from "../lib/columnAutomationViewPreference";
 import { COLUMN_AUTOMATIONS_COPY } from "../lib/columnAutomations";
@@ -41,12 +41,14 @@ export function LineBoardViewMenu({
   colorView,
   onColorViewChange,
   onEditStages,
+  onOpenArchivedTasks,
 }: {
   view?: ColumnAutomationView;
   onViewChange?: (view: ColumnAutomationView) => void;
   colorView: LineBoardColumnColorView;
   onColorViewChange: (view: LineBoardColumnColorView) => void;
   onEditStages?: () => void;
+  onOpenArchivedTasks?: () => void;
 }) {
   const showAutomationView = Boolean(view && onViewChange);
 
@@ -92,6 +94,12 @@ export function LineBoardViewMenu({
           options={COLOR_VIEW_OPTIONS}
           onValueChange={onColorViewChange}
         />
+        {onOpenArchivedTasks ? (
+          <DropdownMenuItem className={MENU_ITEM_CLASSNAME} onSelect={onOpenArchivedTasks}>
+            <Archive className="size-3.5" aria-hidden />
+            Archived tasks
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

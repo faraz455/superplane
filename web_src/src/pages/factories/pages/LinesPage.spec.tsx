@@ -874,6 +874,7 @@ describe("LinesPage board", () => {
       list.mockClear();
 
       fireEvent.click(popup.getByRole("button", { name: "Archive" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Archive task" }));
 
       await waitFor(() => expect(screen.queryByTestId("work-order-split-run") === null).toBe(true));
       expect(firstCard).not.toBeInTheDocument();

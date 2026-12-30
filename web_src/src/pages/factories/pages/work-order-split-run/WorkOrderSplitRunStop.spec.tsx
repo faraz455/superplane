@@ -173,9 +173,20 @@ describe("WorkOrderSplitRunPopup decision footer", () => {
     renderPopup(splitRunFixtureForWorkOrder(DRAFT_WORK_ORDER), onClose);
 
     await user.click(screen.getByTestId("popup-work-order-archive-button"));
+    await user.click(await screen.findByRole("button", { name: "Archive task" }));
 
     expect(handleArchiveMock).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the task when a person does not confirm Archive", async () => {
+    const user = userEvent.setup();
+    renderPopup(splitRunFixtureForWorkOrder(DRAFT_WORK_ORDER));
+
+    await user.click(screen.getByTestId("popup-work-order-archive-button"));
+    await user.click(await screen.findByRole("button", { name: "Keep task" }));
+
+    expect(handleArchiveMock).not.toHaveBeenCalled();
   });
 
   it("does not close a newer popup when a previous archive finishes", async () => {
@@ -208,6 +219,7 @@ describe("WorkOrderSplitRunPopup decision footer", () => {
     const view = render(popup("order-a", firstClose));
 
     await user.click(screen.getByTestId("popup-work-order-archive-button"));
+    await user.click(await screen.findByRole("button", { name: "Archive task" }));
     view.rerender(popup("order-b", secondClose));
     await act(async () => {
       resolveArchive?.(true);
@@ -224,6 +236,7 @@ describe("WorkOrderSplitRunPopup decision footer", () => {
     renderPopup(splitRunFixtureForWorkOrder(DRAFT_WORK_ORDER), onClose);
 
     await user.click(screen.getByTestId("popup-work-order-archive-button"));
+    await user.click(await screen.findByRole("button", { name: "Archive task" }));
 
     expect(handleArchiveMock).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();

@@ -3,7 +3,7 @@ import type { FactoriesFactoryPullRequest } from "@/api-client";
 import { workOrderHasCloseablePullRequests } from "../../lib/sendWorkOrderToBacklog";
 import { pullRequestLabel } from "../../lib/workOrderPullRequest";
 
-export type CloseTaskChoice = "approve" | "reject";
+export type CloseTaskChoice = "approve" | "reject" | "archive";
 
 type CloseTaskConfirmCopy = {
   title: string;
@@ -37,6 +37,17 @@ export function closeTaskConfirmCopy(
       )} You can reopen the task later.`,
       confirm: "Mark as done",
       cancel: "Keep task open",
+    };
+  }
+  if (choice === "archive") {
+    return {
+      title: "Archive this task?",
+      description: `The task leaves the board and its link stops working.${openPullRequestSentence(
+        pullRequests,
+        "close",
+      )} To restore it, open Archived tasks in the board menu.`,
+      confirm: "Archive task",
+      cancel: "Keep task",
     };
   }
   return {

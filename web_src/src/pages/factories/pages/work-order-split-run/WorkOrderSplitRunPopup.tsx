@@ -273,7 +273,6 @@ function AnalysisWorkOrderPopup({
   const review = analysisPopupReview(reviewArgs);
   const reviewActions = showPullRequestReview ? analysisPopupReview({ ...reviewArgs, actionsOnly: true }) : undefined;
   const panelReview = unified ? analysisPopupReview({ ...reviewArgs, compact: "stacked" }) : undefined;
-  const stripAnalysis = draftChrome.stripAnalysis;
   const descriptionReview = !unified && !showSidebarNote ? review : undefined;
 
   return (
@@ -294,7 +293,7 @@ function AnalysisWorkOrderPopup({
         footerActions={footerActions}
         resultFooter={descriptionReview}
         sidebarNote={!unified && showSidebarNote ? review : undefined}
-        analysis={stripAnalysis}
+        analysis={draftChrome.stripAnalysis}
         sourceOnly={sourceOnly}
         sessionLookupError={analysis.queryError?.message}
         panelReview={panelReview}
@@ -314,6 +313,7 @@ function AnalysisWorkOrderPopup({
             onArchive={mutations.onArchive}
             footerBusy={footerActions.busy}
             reviewActions={reviewActions}
+            pullRequests={popupData.pullRequests}
             showOwnerRow={!unified}
             planningSpend={draftPlanningHeaderSpend(fixture, analysis.view)}
             views={views}

@@ -21,6 +21,17 @@ describe("LineBoardViewMenu", () => {
     expect(onEditStages).toHaveBeenCalledTimes(1);
   });
 
+  it("opens the archived tasks from board settings", async () => {
+    const user = userEvent.setup();
+    const onOpenArchivedTasks = vi.fn();
+    render(<LineBoardViewMenu colorView="dim" onColorViewChange={vi.fn()} onOpenArchivedTasks={onOpenArchivedTasks} />);
+
+    await user.click(screen.getByTestId("lines-board-view-menu"));
+    await user.click(screen.getByRole("menuitem", { name: "Archived tasks" }));
+
+    expect(onOpenArchivedTasks).toHaveBeenCalledTimes(1);
+  });
+
   it("opens View options and reports the selected automation layout", async () => {
     const user = userEvent.setup();
     const onViewChange = vi.fn();

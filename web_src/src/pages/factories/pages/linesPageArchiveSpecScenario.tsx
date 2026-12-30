@@ -45,6 +45,7 @@ export async function expectArchiveAfterBoardRefresh() {
     const card = screen.getByTestId(`work-order-card-${order.id}`);
     expect(card).toBeVisible();
     fireEvent.click(popup.getByRole("button", { name: "Archive" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Archive task" }));
     await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
 
     archived = true;
