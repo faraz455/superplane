@@ -10,5 +10,5 @@ Cloud). Skip them on a normal workstation with Docker already running.
   `sudo chmod 666 /var/run/docker.sock`.
 - Docker needs the `fuse-overlayfs` storage driver and `iptables-legacy` for
   nested-container support.
-- The `app` container starts with `sleep infinity`; you must explicitly run
+- A new `app` container only waits; you must explicitly run
   `make dev.server` to start the API + UI stack.

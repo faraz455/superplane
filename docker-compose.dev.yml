@@ -7,8 +7,11 @@ services:
         - ghcr.io/superplanehq/superplane-dev-base:app-latest
     tty: true
     # Idle by default so `make dev.up` does not run installs or the API/UI stack.
-    # Run `make dev.server` to start air + Vite inside this container.
-    command: ["sleep", "infinity"]
+    # Run `make dev.server` to start air + Vite inside this container. After that,
+    # the stack starts again with the container.
+    command: ["bash", "/app/scripts/dev-container.sh"]
+    init: true
+    restart: unless-stopped
     environment:
       DB_HOST: "db"
       DB_PORT: "5432"
@@ -223,7 +226,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
     environment:
       POSTGRES_PASSWORD: "the-cake-is-a-lie"
-    restart: "on-failure"
+    restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 3s
@@ -251,7 +254,7 @@ services:
     ports:
       - ${RABBITMQ_PORT:-5672}:${RABBITMQ_PORT:-5672}
       - ${RABBITMQ_MANAGEMENT_PORT:-15672}:${RABBITMQ_MANAGEMENT_PORT:-15672}
-    restart: "on-failure"
+    restart: unless-stopped
     healthcheck:
       test: rabbitmq-diagnostics -q ping
       interval: 3s
@@ -303,7 +306,7 @@ services:
         condition: service_started
       db:
         condition: service_healthy
-    restart: on-failure
+    restart: unless-stopped
 
 volumes:
   go-pkg-cache:

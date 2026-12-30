@@ -20,6 +20,12 @@ stop_watchers() {
 }
 stop_watchers
 
+# scripts/dev-container.sh starts this script again when the container restarts
+# and the marker exists. Ctrl-C means that the stack must stay stopped.
+marker=/var/tmp/superplane-dev-server
+touch "$marker"
+trap 'rm -f "$marker"; exit 130' INT
+
 air &
 
 cd web_src

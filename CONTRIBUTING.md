@@ -75,6 +75,11 @@ After the first setup, run `make dev.up` when the stack is not running, then
 `make dev.server.fg` for foreground logs). Re-run `make dev.setup` when you
 need a fresh `npm install`, codegen, or migrations.
 
+The services start again when Docker or your computer restarts. The server
+also starts again if you started it with `make dev.server` in the current app
+container. After `make dev.up` creates a new container, run `make dev.server`
+again.
+
 Billing stays enabled in local development. With `APP_ENV=development`,
 owner setup gives the Demo organization a manual Business plan and $1,000
 in development credit. This uses local billing records and does not create
