@@ -37,8 +37,8 @@ case "$service" in
   *) usage ;;
 esac
 
-# The port of a running server wins, so restart and url need no setting.
-port="${TEST_SERVICE_PORT:-$(cat "$directory/port" 2>/dev/null || echo "$default_port")}"
+# The port of an existing server wins, so restart and url need no setting.
+port="$(cat "$directory/port" 2>/dev/null || echo "${TEST_SERVICE_PORT:-$default_port}")"
 
 fail() {
   echo "test-service: $1" >&2
@@ -61,18 +61,35 @@ postgres_bin() {
   echo "$bin"
 }
 
+# The path of a Unix socket is limited to about 100 characters. MySQL and its
+# clients use a path relative to the data directory. PostgreSQL uses only TCP.
+in_data() {
+  (cd "$directory/data" && "$@")
+}
+
 # The readiness checks do not log in as the application user. A login fills
 # the password cache of MySQL, and then the first real login is not tested.
 ready() {
   case "$service" in
-    mysql) mysqladmin --no-defaults --socket="$directory/mysql.sock" --user=nobody ping ;;
+    mysql) in_data mysqladmin --no-defaults --socket=mysql.sock --user=nobody ping ;;
     postgres) "$(postgres_bin)/pg_isready" --quiet --host=127.0.0.1 --port="$port" ;;
     redis) redis-cli -h 127.0.0.1 -p "$port" --no-auth-warning -a "$password" ping | grep -q PONG ;;
   esac >/dev/null 2>&1
 }
 
+# A stopped server can stay a zombie when nothing collects its exit status.
+alive() {
+  local state
+  state="$(ps -o stat= -p "$1" 2>/dev/null)" && [[ "$state" != Z* ]]
+}
+
 running() {
-  [ -f "$directory/pid" ] && kill -0 "$(cat "$directory/pid")" 2>/dev/null
+  [ -f "$directory/pid" ] && alive "$(cat "$directory/pid")"
+}
+
+remove() {
+  halt
+  rm -rf "$directory"
 }
 
 port_in_use() {
@@ -101,7 +118,7 @@ initialize() {
 create_database() {
   case "$service" in
     mysql)
-      mysql --no-defaults --socket="$directory/mysql.sock" --user=root >>"$log" 2>&1 <<SQL || fail "MySQL did not create the user"
+      in_data mysql --no-defaults --socket=mysql.sock --user=root >>"$log" 2>&1 <<SQL || fail "MySQL did not create the user"
 CREATE DATABASE $database;
 CREATE USER '$user'@'%' IDENTIFIED BY '$password';
 GRANT ALL PRIVILEGES ON *.* TO '$user'@'%' WITH GRANT OPTION;
@@ -120,10 +137,10 @@ launch() {
   case "$service" in
     mysql)
       command=(mysqld --no-defaults --datadir="$directory/data" --port="$port" --bind-address=127.0.0.1
-        --socket="$directory/mysql.sock" --pid-file="$directory/mysql.pid" --mysqlx=OFF --secure-file-priv=)
+        --socket=mysql.sock --pid-file="$directory/mysql.pid" --mysqlx=OFF --secure-file-priv=)
       ;;
     postgres)
-      command=("$(postgres_bin)/postgres" -D "$directory/data" -p "$port" -h 127.0.0.1 -k "$directory")
+      command=("$(postgres_bin)/postgres" -D "$directory/data" -p "$port" -h 127.0.0.1 -k "")
       ;;
     redis)
       command=(redis-server --port "$port" --bind 127.0.0.1 --requirepass "$password" --dir "$directory/data")
@@ -148,20 +165,23 @@ halt() {
   # SIGINT is the fast shutdown of PostgreSQL. SIGTERM waits for open clients.
   if [ "$service" = postgres ]; then kill -INT "$pid"; else kill -TERM "$pid"; fi
   for _ in $(seq 60); do
-    kill -0 "$pid" 2>/dev/null || return 0
+    alive "$pid" || return 0
     sleep 0.5
   done
   kill -KILL "$pid"
+  while alive "$pid"; do sleep 0.1; done
 }
 
 case "$action" in
   start)
-    if running; then
+    if running && [ -f "$directory/ready" ]; then
       server_url
       exit 0
     fi
+    # A start that did not finish leaves a server without the database.
+    remove
+    port="${TEST_SERVICE_PORT:-$default_port}"
     port_in_use && fail "port $port is in use; set TEST_SERVICE_PORT"
-    rm -rf "$directory"
     mkdir -p "$directory"
     initialize
     launch
@@ -170,20 +190,20 @@ case "$action" in
     # the same as after a deployment.
     halt
     launch
+    touch "$directory/ready"
     server_url
     ;;
   restart)
-    [ -d "$directory/data" ] || fail "$service is not started"
+    [ -f "$directory/ready" ] || fail "$service is not started"
     halt
     launch
     server_url
     ;;
   stop)
-    halt
-    rm -rf "$directory"
+    remove
     ;;
   url)
-    running || fail "$service is not started"
+    { running && [ -f "$directory/ready" ]; } || fail "$service is not started"
     server_url
     ;;
   *) usage ;;
