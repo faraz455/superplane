@@ -453,6 +453,15 @@ func admitQueuedForStage(tx *gorm.DB, line *FactoryLine, appID uuid.UUID, stageK
 
 		// Keep the receipt ID stable after admission deletes the queue item.
 		result, err := dispatch.startStep(tx, order, item.StepIndex, &lineDispatchSubscriptions{}, item.ID)
+		if errors.Is(err, ErrFactoryLineStepNotOnRun) || errors.Is(err, errFactoryLineStepEntrypointNotFound) {
+			// A person changed the automation while the task waited. An error
+			// here would also block the end of the run that freed the slot, and
+			// every task that waits behind this one.
+			result, err = dispatch.rejectStepAdmission(tx, order, item.StepIndex, newSubscriptionAdmissionErrorKind(
+				"The automation of this step has no On Run trigger. Add the trigger to the automation, then start the step again.",
+				err,
+			))
+		}
 		if err != nil {
 			return nil, err
 		}

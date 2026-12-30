@@ -571,6 +571,67 @@ func Test__FactoryLine__Queue__IncludesWorkWithoutStageSnapshots(t *testing.T) {
 	assert.Equal(t, secondDispatch.ID, admitted[0].Execution.LineDispatchID)
 }
 
+func Test__FactoryLine__Queue__FailsWaitingStepWithoutStartTrigger(t *testing.T) {
+	// A person changes the automation while the second task waits.
+	for name, change := range map[string]func(db *gorm.DB, app *models.Canvas, entrypoint string) error{
+		"trigger removed": func(db *gorm.DB, app *models.Canvas, entrypoint string) error {
+			return db.Where("workflow_id = ? AND node_id = ?", app.ID, entrypoint).Delete(&models.CanvasNode{}).Error
+		},
+		"automation deleted": func(db *gorm.DB, app *models.Canvas, _ string) error {
+			if err := db.Where("workflow_id = ?", app.ID).Delete(&models.CanvasNode{}).Error; err != nil {
+				return err
+			}
+			return db.Delete(app).Error
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := support.Setup(t)
+			db := database.DB(t.Context())
+			factory, err := models.CreateFactory(db, r.Organization.ID, support.RandomName("factory"), "", "")
+			require.NoError(t, err)
+			app, entrypoint := support.CreateFactoryAppWithOnRunTrigger(t, r, factory.ID, "build", "start")
+			limit := 1
+			line, err := factory.CreateLine(db, "ship", []models.FactoryLineStep{
+				{Type: models.FactoryLineStepTypeRunApp, AppID: app.ID, Entrypoint: entrypoint, MaxParallelism: &limit},
+			})
+			require.NoError(t, err)
+
+			dispatch := func(title string) (*models.FactoryWorkOrder, *models.FactoryLineStepResult) {
+				order, err := factory.CreateWorkOrder(db, title, "", &r.User, nil, nil)
+				require.NoError(t, err)
+				_, err = order.UpdateStatus(db, models.FactoryWorkOrderStatusUpdate{ToState: models.FactoryWorkOrderStateOpen})
+				require.NoError(t, err)
+				var result *models.FactoryLineStepResult
+				require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+					var dispatchErr error
+					_, result, dispatchErr = line.Dispatch(tx, order)
+					return dispatchErr
+				}))
+				return order, result
+			}
+			_, running := dispatch("Running")
+			waiting, queued := dispatch("Waiting")
+			require.NotNil(t, queued.QueueItem)
+
+			require.NoError(t, change(db, app, entrypoint))
+			require.NoError(t, running.Execution.MarkFinished(db, models.CanvasRunResultPassed))
+			require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+				_, err := models.AdmitQueuedForStep(tx, line.ID, app.ID, "phase-0")
+				return err
+			}))
+
+			_, err = waiting.FindActiveLineDispatch(db)
+			assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+			waiting, err = factory.FindWorkOrder(db, waiting.ID)
+			require.NoError(t, err)
+			notes, err := waiting.StatusNotes()
+			require.NoError(t, err)
+			require.Len(t, notes, 1)
+			assert.Contains(t, notes[0].Body, "no On Run trigger")
+		})
+	}
+}
+
 func Test__FactoryLine__Queue__AdmitsStageWorkWhenWorkWithoutStageSnapshotEnds(t *testing.T) {
 	r := support.Setup(t)
 	db := database.DB(t.Context())

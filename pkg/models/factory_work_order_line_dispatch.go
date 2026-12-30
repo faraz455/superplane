@@ -479,7 +479,7 @@ func (l *FactoryWorkOrderLineDispatch) startStep(tx *gorm.DB, order *FactoryWork
 	node, err := FindCanvasNode(tx, step.AppID, step.Entrypoint)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("entrypoint %q not found", step.Entrypoint)
+			return nil, fmt.Errorf("entrypoint %q: %w", step.Entrypoint, errFactoryLineStepEntrypointNotFound)
 		}
 		return nil, err
 	}
@@ -1420,7 +1420,8 @@ func (l *FactoryWorkOrderLineDispatch) rejectStepAdmission(tx *gorm.DB, order *F
 	if !IsPermanentSubscriptionAdmissionError(admissionErr) {
 		return nil, admissionErr
 	}
-	canvas, err := FindCanvasInTransaction(tx, l.OrganizationID, l.Steps[stepIndex].AppID)
+	// Unscoped, because a person can delete the automation while the task waits.
+	canvas, err := FindCanvasInTransaction(tx.Unscoped(), l.OrganizationID, l.Steps[stepIndex].AppID)
 	if err != nil {
 		return nil, err
 	}

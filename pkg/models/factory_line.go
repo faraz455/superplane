@@ -34,6 +34,8 @@ var (
 	ErrFactoryLineHasNoSteps        = errors.New("factory line has no steps")
 	ErrFactoryLineStepNotOnRun      = errors.New("factory line step entrypoint must use the onRun trigger")
 	ErrFactoryLineStepOutOfRange    = errors.New("factory line step index is out of range")
+
+	errFactoryLineStepEntrypointNotFound = errors.New("factory line step entrypoint not found")
 )
 
 type FactoryLineStep struct {
