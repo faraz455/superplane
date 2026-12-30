@@ -332,6 +332,31 @@ describe("WorkOrderSplitRunPopup decision footer", () => {
     expect(onDispatch).toHaveBeenCalledWith("claude-opus-4-6", "high");
   });
 
+  it.each(["No change is necessary", "The agent cannot complete this task"])(
+    "shows the note of an agent that ended without a pull request: %s",
+    async (headline) => {
+      const user = userEvent.setup();
+      renderPopup(
+        splitRunFixtureForWorkOrder(
+          {
+            ...OPEN_WORK_ORDER,
+            pullRequests: [],
+            statusNotes: [{ key: "task-outcome", kind: "info", headline, body: "The retry already exists." }],
+          },
+          { demoArtifacts: false },
+        ),
+      );
+
+      const note = screen.getByTestId("split-run-attention-note");
+      expect(note).toHaveTextContent(headline);
+      expect(note).toHaveTextContent("The retry already exists.");
+      expect(note).not.toHaveTextContent("pull request");
+      await user.click(screen.getByRole("button", { name: "Mark as done" }));
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog).not.toHaveTextContent("pull request");
+    },
+  );
+
   it("reruns a failed open task from the note", async () => {
     const user = userEvent.setup();
     renderPopup(splitRunFixtureForWorkOrder(FAILED_WORK_ORDER));
