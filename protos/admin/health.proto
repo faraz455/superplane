@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package Superplane.Admin.Health;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/superplanehq/superplane/pkg/protos/admin/health";
+
+service InstallationHealth {
+  rpc GetInstallationHealth(GetInstallationHealthRequest) returns (GetInstallationHealthResponse) {
+    option (google.api.http) = {
+      get: "/admin/api/installation/health"
+    };
+  }
+}
+
+enum HealthProblem {
+  HEALTH_PROBLEM_UNSPECIFIED = 0;
+  HEALTH_PROBLEM_DATABASE_UNAVAILABLE = 1;
+  HEALTH_PROBLEM_MESSAGE_BROKER_UNAVAILABLE = 2;
+  HEALTH_PROBLEM_FLEET_MANAGER_SILENT = 3;
+  HEALTH_PROBLEM_LOW_DISK_SPACE = 4;
+  HEALTH_PROBLEM_CLAUDE_TOKEN_EXPIRES = 5;
+}
+
+message GetInstallationHealthRequest {}
+
+// Details that SuperPlane cannot know stay empty and are not a problem.
+message GetInstallationHealthResponse {
+  repeated HealthProblem problems = 1;
+  bool database_available = 2;
+  bool message_broker_available = 3;
+  // Last request of the local Fleet Manager.
+  google.protobuf.Timestamp fleet_manager_last_contact_at = 4;
+  int64 active_runners = 5;
+  // Free space for uploaded files on the local disk.
+  optional int64 files_free_bytes = 6;
+  // First expiry of the Claude connections of the signed-in account.
+  google.protobuf.Timestamp claude_token_expires_at = 7;
+}

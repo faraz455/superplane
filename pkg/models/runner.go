@@ -217,6 +217,16 @@ func RevokeTerminatedRunnerCredentials(tx *gorm.DB, terminatedBefore, now time.T
 	).Error
 }
 
+// CountActiveRunners counts the connected runners of all fleets.
+func CountActiveRunners(tx *gorm.DB) (int64, error) {
+	var count int64
+	err := tx.Model(&Runner{}).
+		Where("state IN ?", []string{RunnerStateIdle, RunnerStateBusy}).
+		Count(&count).
+		Error
+	return count, err
+}
+
 func ListStaleRunners(tx *gorm.DB, lastSeenBefore time.Time, limit int) ([]StaleRunner, error) {
 	type row struct {
 		ID               uuid.UUID

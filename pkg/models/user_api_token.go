@@ -8,6 +8,10 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// LocalFleetManagerTokenName is the token that scripts/entrypoint.local.sh
+// creates for the local Fleet Manager.
+const LocalFleetManagerTokenName = "Local Fleet Manager"
+
 // UserAPIToken is a single named personal API token belonging to a human
 // user. A user can hold several tokens at once; each authenticates as the
 // owning user. Revoking a token hard-deletes its row so the other tokens
@@ -91,6 +95,22 @@ func FindUserAPIToken(tx *gorm.DB, userID, id uuid.UUID) (*UserAPIToken, error) 
 	}
 
 	return &token, nil
+}
+
+// FindLocalFleetManagerToken returns nil when no local Fleet Manager exists.
+func FindLocalFleetManagerToken(tx *gorm.DB) (*UserAPIToken, error) {
+	var tokens []UserAPIToken
+	err := tx.
+		Where("name = ?", LocalFleetManagerTokenName).
+		Order("last_used_at DESC NULLS LAST").
+		Limit(1).
+		Find(&tokens).
+		Error
+	if err != nil || len(tokens) == 0 {
+		return nil, err
+	}
+
+	return &tokens[0], nil
 }
 
 func CountUserAPITokens(tx *gorm.DB, userID uuid.UUID) (int64, error) {

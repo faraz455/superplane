@@ -15,6 +15,7 @@ import (
 	"github.com/superplanehq/superplane/pkg/oidc"
 	pbActions "github.com/superplanehq/superplane/pkg/protos/actions"
 	pbAdminEnterprise "github.com/superplanehq/superplane/pkg/protos/admin/enterprise_features"
+	pbAdminHealth "github.com/superplanehq/superplane/pkg/protos/admin/health"
 	pbAdminKeys "github.com/superplanehq/superplane/pkg/protos/admin/keys"
 	pbAdminOrganizations "github.com/superplanehq/superplane/pkg/protos/admin/organizations"
 	pbAdminRunners "github.com/superplanehq/superplane/pkg/protos/admin/runners"
@@ -54,6 +55,7 @@ type Services struct {
 	Files                   pbFiles.FilesServer
 	APIKeys                 pbAPIKeys.ApiKeysServer
 	AdminRunners            pbAdminRunners.RunnersServer
+	AdminHealth             pbAdminHealth.InstallationHealthServer
 	AdminKeys               pbAdminKeys.KeysServer
 	AdminWorkspaceTemplates pbAdminTemplates.WorkspaceTemplatesServer
 	AdminOrganizations      pbAdminOrganizations.AdminOrganizationsServer
@@ -157,6 +159,7 @@ func NewServices(cfg ServicesConfig) (*Services, error) {
 			),
 		),
 		AdminWorkspaceTemplates: newAdminWorkspaceTemplatesService(),
+		AdminHealth:             NewAdminHealthService(),
 		AdminKeys:               NewAdminKeysService(cfg.EncryptionStore),
 		AdminOrganizations:      NewAdminOrganizationsService(cfg.AuthService),
 		AdminEnterpriseFeatures: NewAdminEnterpriseFeaturesService(organizationFeatures),

@@ -48,6 +48,7 @@ import (
 	"github.com/superplanehq/superplane/pkg/productanalytics"
 	pbActions "github.com/superplanehq/superplane/pkg/protos/actions"
 	pbAdminEnterprise "github.com/superplanehq/superplane/pkg/protos/admin/enterprise_features"
+	pbAdminHealth "github.com/superplanehq/superplane/pkg/protos/admin/health"
 	pbAdminKeys "github.com/superplanehq/superplane/pkg/protos/admin/keys"
 	pbAdminOrganizations "github.com/superplanehq/superplane/pkg/protos/admin/organizations"
 	pbAdminRunners "github.com/superplanehq/superplane/pkg/protos/admin/runners"
@@ -486,6 +487,9 @@ func (s *Server) RegisterGRPCGateway(services *grpc.Services) error {
 	if err := pbAdminTemplates.RegisterWorkspaceTemplatesHandlerServer(ctx, adminGatewayMux, services.AdminWorkspaceTemplates); err != nil {
 		return err
 	}
+	if err := pbAdminHealth.RegisterInstallationHealthHandlerServer(ctx, adminGatewayMux, services.AdminHealth); err != nil {
+		return err
+	}
 	if err := pbAdminKeys.RegisterKeysHandlerServer(ctx, adminGatewayMux, services.AdminKeys); err != nil {
 		return err
 	}
@@ -502,6 +506,7 @@ func (s *Server) RegisterGRPCGateway(services *grpc.Services) error {
 	s.adminRouter.PathPrefix("/installation/fleets").Handler(adminGatewayHandler)
 	s.adminRouter.PathPrefix("/installation/workspace-templates").Handler(adminGatewayHandler)
 	s.adminRouter.PathPrefix("/installation/keys").Handler(adminGatewayHandler)
+	s.adminRouter.Handle("/installation/health", adminGatewayHandler).Methods(http.MethodGet)
 	// Define all new admin organization endpoints in protos/admin/organizations.proto.
 	// Keep existing HTTP handlers until they migrate to the admin gRPC gateway.
 	s.adminRouter.Handle("/organizations/{id}", adminGatewayHandler).Methods("DELETE")

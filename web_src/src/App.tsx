@@ -123,6 +123,7 @@ import { BillingPlans } from "./pages/admin/BillingPlans";
 import { Features } from "./pages/admin/Features";
 import { PriceBooks as PriceBooksAdmin } from "./pages/admin/PriceBooks";
 import { SupportSessionBanner } from "./components/SupportSessionBanner";
+import { InstallationHealthBanner } from "@/components/InstallationHealthBanner";
 import LicenseExpiryBanner from "./components/LicenseExpiryBanner";
 import { usePageObservability } from "./hooks/usePageObservability";
 
@@ -287,6 +288,7 @@ function AppRouter() {
       <div className="flex h-dvh flex-col overflow-hidden">
         <SupportSessionBanner />
         <LicenseExpiryBanner />
+        <InstallationHealthBanner />
         {/* Phone shells read this region so a fixed shell stays below app banners. */}
         <div className="relative flex-1 overflow-auto" data-app-content-region="">
           <SetupGuard>

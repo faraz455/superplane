@@ -203,6 +203,28 @@ func ListReadyClaudeConnections(tx *gorm.DB, organizationID uuid.UUID, now time.
 	return connections, err
 }
 
+// FindFirstClaudeExpiryForAccount returns the first expiry of the connected
+// Claude subscriptions of one account. An expired token counts too. The result
+// is nil when no connection has an expiry.
+func FindFirstClaudeExpiryForAccount(tx *gorm.DB, accountID uuid.UUID) (*time.Time, error) {
+	var connections []FactoryClaudeConnection
+	err := tx.
+		Select("factory_claude_connections.id, factory_claude_connections.expires_at").
+		Joins("JOIN users ON users.id = factory_claude_connections.owner_user_id AND users.deleted_at IS NULL").
+		Joins("JOIN organizations ON organizations.id = factory_claude_connections.organization_id AND organizations.deleted_at IS NULL").
+		Where("users.account_id = ?", accountID).
+		Where("factory_claude_connections.status = ?", ClaudeConnectionStatusReady).
+		Where("factory_claude_connections.expires_at IS NOT NULL").
+		Order("factory_claude_connections.expires_at").
+		Limit(1).
+		Find(&connections).
+		Error
+	if err != nil || len(connections) == 0 {
+		return nil, err
+	}
+	return connections[0].ExpiresAt, nil
+}
+
 func FindClaudeConnection(tx *gorm.DB, organizationID, ownerID uuid.UUID) (*FactoryClaudeConnection, error) {
 	var connection FactoryClaudeConnection
 	err := tx.Where("organization_id = ? AND owner_user_id = ?", organizationID, ownerID).First(&connection).Error
