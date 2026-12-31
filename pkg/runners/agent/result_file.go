@@ -1,12 +1,16 @@
 package agent
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -45,22 +49,26 @@ func setProcessEnv(cmd *exec.Cmd, name, hostPath string) {
 }
 
 // readTaskResultFile reads and validates the result JSON file written by the task.
-// Returns (result, tooLarge): tooLarge is true when the file exists but exceeds maxBytes.
+// Returns (result, tooLarge): tooLarge is true when the trimmed result exceeds maxBytes.
 func readTaskResultFile(path string, maxBytes int, log *slog.Logger) (json.RawMessage, bool) {
-	b, err := os.ReadFile(path) // #nosec G304 -- the path is generated for the current runner task.
-	if err != nil || len(bytes.TrimSpace(b)) == 0 {
+	file, err := os.Open(path) // #nosec G304 -- the path is generated for the current runner task.
+	if err != nil {
 		return nil, false
 	}
-	b = bytes.TrimSpace(b)
-	if maxBytes > 0 && len(b) > maxBytes {
-		b = dropTelemetryTurns(b)
+	defer file.Close()
+
+	b, tooLarge, err := readTrimmedResult(file, maxBytes)
+	if tooLarge {
+		b, tooLarge, err = readResultWithoutTurns(file, maxBytes)
 	}
-	if maxBytes > 0 && len(b) > maxBytes {
+	if tooLarge {
 		if log != nil {
-			log.Warn("task_result_file_too_large",
-				slog.String("path", path), slog.Int("bytes", len(b)), slog.Int("max", maxBytes))
+			log.Warn("task_result_file_too_large", slog.String("path", path), slog.Int("max", maxBytes))
 		}
 		return nil, true
+	}
+	if err != nil || len(b) == 0 {
+		return nil, false
 	}
 	if !json.Valid(b) {
 		if log != nil {
@@ -68,9 +76,61 @@ func readTaskResultFile(path string, maxBytes int, log *slog.Logger) (json.RawMe
 		}
 		return nil, false
 	}
-	out := make(json.RawMessage, len(b))
-	copy(out, b)
-	return out, false
+	return b, false
+}
+
+func readTrimmedResult(file io.Reader, maxBytes int) ([]byte, bool, error) {
+	reader := bufio.NewReader(file)
+	var result []byte
+	end := 0
+	maxBytes = max(0, maxBytes)
+	for {
+		chunk, err := reader.Peek(reader.Size())
+		if err != nil && err != io.EOF {
+			return nil, false, err
+		}
+		remaining := chunk
+		for len(remaining) > 0 {
+			if err == nil && !utf8.FullRune(remaining) {
+				break // Leave the partial rune in the buffer for the next read.
+			}
+			char, width := utf8.DecodeRune(remaining)
+			space := unicode.IsSpace(char)
+			room := maxBytes - len(result)
+			switch {
+			case !space && width > room:
+				return nil, true, nil
+			case !space:
+				result = append(result, remaining[:width]...)
+				end = len(result)
+			case end > 0:
+				// Keep whitespace only while it can still be part of a result that fits.
+				result = append(result, remaining[:min(width, room)]...)
+			}
+			remaining = remaining[width:]
+		}
+		if err == io.EOF {
+			return result[:end], false, nil
+		}
+		_, _ = reader.Discard(len(chunk) - len(remaining))
+	}
+}
+
+// A result over this size is not read into memory at all.
+const maxResultBytesToShorten = 32 << 20
+
+// readResultWithoutTurns reads a result that is over the limit again and makes
+// it smaller. It is too large only if the smaller result does not fit.
+func readResultWithoutTurns(file io.ReadSeeker, maxBytes int) ([]byte, bool, error) {
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return nil, false, err
+	}
+	b, tooLarge, err := readTrimmedResult(file, maxResultBytesToShorten)
+	if tooLarge || err != nil {
+		return nil, tooLarge, err
+	}
+	b = dropTelemetryTurns(b)
+	return b, len(b) > max(0, maxBytes), nil
 }
 
 // dropTelemetryTurns makes the result of a long agent task smaller. The turns

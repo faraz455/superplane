@@ -27,55 +27,13 @@ function isLiveAutomationStatus(status: ConsoleDisplayStatus): boolean {
   return status === "running" || status === "waiting" || status === "queued";
 }
 
-export function ConsoleAutomationCard({
-  automation,
-  phase,
-  phases,
-  organizationId,
-  factoryId,
-  orderId,
-  factoryKey,
-  orderNumber,
-  expandIdle,
-  canStopRun,
-  actionBusy,
-  onStopRun,
-  onRerunStep,
-  onRestartRun,
-  manualRun,
-}: {
-  automation: ConsoleAutomation;
-  phase?: SplitRunPhase;
-  phases: SplitRunPhase[];
-  organizationId?: string;
-  factoryId?: string;
-  orderId?: string;
-  factoryKey?: string;
-  orderNumber?: string;
-  /** True for the current-column card on a draft that has not started a run. */
-  expandIdle: boolean;
-  canStopRun: boolean;
-  actionBusy: boolean;
-  onStopRun?: (run: { appId: string; runId: string }) => void;
-  onRerunStep?: (phase: SplitRunPhase) => void;
-  onRestartRun?: () => void;
-  manualRun?: ManualCustomAutomation;
-}) {
-  const { latest } = automation;
-  const { queuedIds, timing, report } = useAgentQueueReports();
-  const headerStatus = consoleHeaderStatus(automation.runs, queuedIds);
-  const stopping = useStopRequested(latest.status, actionBusy);
-  const shownStatus: ConsoleDisplayStatus = stopping.active && latest.status === "running" ? "cancelled" : headerStatus;
-  const phaseStatus = shownPhaseStatus(shownStatus);
-  const shownPhase = phase && phaseStatus !== phase.status ? { ...phase, status: phaseStatus } : phase;
-  const live = isLiveAutomationStatus(shownStatus);
-  // A failed card stays open, because its error tells the person what to do next.
-  const showsBody = live || shownStatus === "failed";
-  const ticking =
-    headerStatus === "running" && [...timing.values()].some((entry) => entry.workStartedAt && !entry.workEndedAt);
-  const now = useTickingNow(ticking);
-  const [open, setOpen] = useState(showsBody || expandIdle);
+function useCardExpansion(live: boolean, expandIdle: boolean, showsBody: boolean, linked: boolean) {
+  const card = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(live || expandIdle || showsBody);
   const closedByUser = useRef(false);
+  useEffect(() => {
+    if (linked) card.current?.scrollIntoView({ block: "nearest" });
+  }, [linked]);
   useEffect(() => {
     if (live) {
       setOpen(true);
@@ -98,6 +56,66 @@ export function ConsoleAutomationCard({
     closedByUser.current = !next;
     setOpen(next);
   };
+  return { card, open, handleOpenChange };
+}
+
+export function ConsoleAutomationCard({
+  automation,
+  phase,
+  phases,
+  organizationId,
+  factoryId,
+  orderId,
+  factoryKey,
+  orderNumber,
+  expandIdle,
+  reviewRunId,
+  canStopRun,
+  actionBusy,
+  onStopRun,
+  onRerunStep,
+  onRestartRun,
+  manualRun,
+}: {
+  automation: ConsoleAutomation;
+  phase?: SplitRunPhase;
+  phases: SplitRunPhase[];
+  organizationId?: string;
+  factoryId?: string;
+  orderId?: string;
+  factoryKey?: string;
+  orderNumber?: string;
+  /** True for the current-column card on a draft that has not started a run. */
+  expandIdle: boolean;
+  reviewRunId?: string | null;
+  canStopRun: boolean;
+  actionBusy: boolean;
+  onStopRun?: (run: { appId: string; runId: string }) => void;
+  onRerunStep?: (phase: SplitRunPhase) => void;
+  onRestartRun?: () => void;
+  manualRun?: ManualCustomAutomation;
+}) {
+  const { latest } = automation;
+  const { queuedIds, timing, report } = useAgentQueueReports();
+  const headerStatus = consoleHeaderStatus(automation.runs, queuedIds);
+  const stopping = useStopRequested(latest.status, actionBusy);
+  const shownStatus: ConsoleDisplayStatus = stopping.active && latest.status === "running" ? "cancelled" : headerStatus;
+  const phaseStatus = shownPhaseStatus(shownStatus);
+  const shownPhase = phase && phaseStatus !== phase.status ? { ...phase, status: phaseStatus } : phase;
+  const live = isLiveAutomationStatus(shownStatus);
+  // A failed card stays open, because its error tells the person what to do next.
+  const showsBody = live || shownStatus === "failed";
+  const ticking =
+    headerStatus === "running" && [...timing.values()].some((entry) => entry.workStartedAt && !entry.workEndedAt);
+  const now = useTickingNow(ticking);
+  const linkedPhase = reviewRunId ? phases.find((entry) => entry.runId === reviewRunId) : undefined;
+  const linkedRun = automation.runs.find((run) => run.id === linkedPhase?.id);
+  const { card, open, handleOpenChange } = useCardExpansion(
+    live,
+    expandIdle,
+    showsBody || Boolean(linkedRun),
+    Boolean(linkedRun),
+  );
   const stopPhase = phaseForStop(phases, automation.runs, queuedIds) ?? shownPhase;
   const stopRun = cardStopRun({
     canStopRun,
@@ -111,6 +129,7 @@ export function ConsoleAutomationCard({
   const retry = cardRetry(canStopRun, shownStatus, shownPhase, onRerunStep, onRestartRun);
   return (
     <Frame
+      ref={card}
       variant="default"
       spacing="sm"
       stacked
@@ -133,6 +152,8 @@ export function ConsoleAutomationCard({
         <CollapsibleContent>
           <FramePanel className="space-y-3">
             <AutomationCardBody
+              key={linkedRun?.id}
+              linkedPhaseId={linkedRun?.id}
               queued={shownStatus === "queued"}
               automation={automation}
               phase={shownPhase}

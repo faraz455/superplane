@@ -128,6 +128,9 @@ function planningSystemPrompt(env = process.env) {
 }
 
 function allowedClaudeTools(env = process.env) {
+  if (envFlag(env, "SUPERPLANE_REVIEW_PROMPT")) {
+    return globalAllowedTools(env).join(",");
+  }
   const workspaceAllow = Object.keys(workspaceMCPServers(env)).map(
     (name) => `mcp__${name}`,
   );
@@ -152,6 +155,7 @@ function disallowedClaudeTools(env = process.env) {
 }
 
 function claudePermissionMode(env = process.env) {
+  if (envFlag(env, "SUPERPLANE_REVIEW_PROMPT")) return "default";
   if (planningMCPEnabled(env)) {
     // Planning sessions stay read-only by restricting allowedClaudeTools to
     // Read/Bash plus the planning MCP tools. We intentionally do NOT use
@@ -214,6 +218,7 @@ function workspaceMCPConfigPath(env = process.env) {
 }
 
 function workspaceMCPServers(env = process.env) {
+  if (envFlag(env, "SUPERPLANE_REVIEW_PROMPT")) return {};
   const configPath = workspaceMCPConfigPath(env);
   if (!configPath) {
     return {};
@@ -468,6 +473,10 @@ async function runPrompt(promptFile, model, thinking, retries = 0) {
   if (!sp) {
     throw new Error("SUPERPLANE_TASK_DIR is required");
   }
+  if (fs.existsSync(path.join(sp, "reviewer.json"))) {
+    const { serve } = await import("./review/host.mjs");
+    await serve(sp, { promptFile });
+  }
   const resultFile = process.env.SUPERPLANE_RESULT_FILE;
   if (!resultFile) {
     throw new Error("SUPERPLANE_RESULT_FILE is required");
@@ -510,6 +519,9 @@ async function runPrompt(promptFile, model, thinking, retries = 0) {
     println(`permission mode: ${claudePermissionMode()}`);
     claudeArgs[claudeArgs.length - 1] =
       SYSTEM_PROMPT + planningSystemPrompt();
+  }
+  if (envFlag(process.env, "SUPERPLANE_REVIEW_PROMPT")) {
+    claudeArgs.push("--tools", "");
   }
   const mcpConfigPath = writeClaudeMCPConfig(sp);
   if (mcpConfigPath) {

@@ -23,7 +23,6 @@ import {
 
 const boardWorkOrders = vi.fn((): FactoriesWorkOrder[] => []);
 vi.mock("@/hooks/useTaskLabels", () => ({ useTaskLabels: () => ({ data: [] }) }));
-vi.mock("@/hooks/useTaskLabelsEnabled", () => ({ useTaskLabelsEnabled: () => true }));
 const backlogPage = vi.fn(idleBoardPage);
 const openPage = vi.fn(idleBoardPage);
 const donePage = vi.fn(idleBoardPage);

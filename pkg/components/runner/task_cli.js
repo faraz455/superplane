@@ -13,7 +13,16 @@ const { checkVerification } = require("./superplane_mcp/modules/verification");
 const labelFlags = ["name", "title", "key"];
 const labelAlias = { name: "title" };
 
+const review = require("./superplane_mcp/modules/review");
 const COMMANDS = [
+  ...Object.entries(review.grants).map(([stage, tool]) => ({
+    words: ["task", "review", stage],
+    usage: 'superplane task review ' + stage,
+    flags: [],
+    tool,
+    reviewStage: stage,
+    requiresGrant: true,
+  })),
   {
     words: ["task", "members"],
     usage: "superplane task members",
@@ -520,6 +529,12 @@ async function integrationCommand(argv, client) {
   return integrations.call(action, input, client);
 }
 
+function runCommand(command, input, env, fetchImpl) {
+  if (command.reviewStage) return review.run(command.reviewStage, createClient(env, fetchImpl));
+  if (command.run) return command.run(input, createClient(env, fetchImpl));
+  return callTool(command.tool, input, env, fetchImpl);
+}
+
 async function main(argv, env = process.env, fetchImpl = fetch, stdout = process.stdout, stderr = process.stderr) {
   if (Array.isArray(argv) && ["task", "integrations"].includes(argv[0]) && ["help", "--help", "-h"].includes(argv[1])) {
     const grants = await createClient(env, fetchImpl, { request: 2000 })
@@ -540,9 +555,7 @@ async function main(argv, env = process.env, fetchImpl = fetch, stdout = process
       throw new Error(`superplane ${command.words.join(" ")} is not available yet`);
     }
     const toolInput = command.prepare ? command.prepare(input) : input;
-    const result = command.run
-      ? await command.run(toolInput, createClient(env, fetchImpl))
-      : await callTool(command.tool, toolInput, env, fetchImpl);
+    const result = await runCommand(command, toolInput, env, fetchImpl);
     const shown = command.line ? command.line(result) : JSON.stringify(render(result));
     stdout.write(`${String(shown ?? "").trim()}\n`);
   } catch (error) {
