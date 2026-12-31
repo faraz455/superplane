@@ -16,6 +16,13 @@ Read more only when the task needs it:
 
 ## Read this first
 
+### This repository is a fork with its own main
+
+`main` is our own version. Before you start new work, take in the new commits
+of the original project (`upstream/main`). Never push to `upstream`, and never
+open a pull request there. Follow
+[docs/contributing/own-main.md](docs/contributing/own-main.md).
+
 ### Generated files are not in Git
 
 `make pb.gen` writes the paths below. Git ignores them. They will not appear in
